@@ -278,6 +278,7 @@
       ["shortcuts", "keyboard", "Shortcuts"],
       ["danger", "alert", "Danger Zone"]
     ];
+    if (!window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) SECS = SECS.filter(function (x) { return x[0] !== "ai" && x[0] !== "danger"; });   /* hidden, not removed (dashboard/flags.js) */
     var secEls = {}, railBtns = {}, spyLock = 0, pinned = null;   /* pinned: the section chosen by clicking the nav stays selected until the person scrolls themselves */
     function setActive(id) {
       settingsState.section = id;
@@ -455,7 +456,7 @@
   }
 
   window.daylightProfilePane = function (pane) {
-    paneHead(pane, "Profile", "Your name, photo, sign-in security, and the devices signed in to your account.");
+    paneHead(pane, "Profile", "Your name, photo and sign-in security.");
     var user = window.daylightCloud && window.daylightCloud.user;
     var client = window.daylightCloud && window.daylightCloud.client;
     var email = (user && user.email) || window.__dlIdentityEmail || "";

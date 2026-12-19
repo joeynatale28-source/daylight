@@ -6,6 +6,7 @@
 <title>Daylight: your calendar, minus the clutter</title>
 <meta name="description" content="The calendar for the things you actually do. Events, tasks and reminders in one calm, fast place, without the noise.">
 <meta name="color-scheme" content="light dark">
+<script src="dashboard/flags.js"></script>
 <script>
 /* Runs before first paint. A provider or email link (Google sign-in, sign-up confirmation, password reset) returns to the site root:
    hand it to the page that finishes it. A password reset goes to /login; a failed provider sign-in goes to /login (it explains softly);
@@ -15,6 +16,8 @@
   if (/(^|[?&#])type=recovery(&|$)/.test(q)) { location.replace("login/" + q); return; }
   if (/(^|[?&#])(error|error_code|error_description)=/.test(q)) { location.replace("login/" + q); return; }
   if (/(^|[?&#])(code|access_token)=/.test(q)) { location.replace("dashboard/" + q); return; }
+  /* private build: no public landing page. "/" goes to the dashboard, which sends a signed-out visitor to sign-in (flag: dashboard/flags.js) */
+  if (!window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) { location.replace("dashboard/" + q); return; }
 })();
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 498 498'%3E%3Cstyle%3Epath%7Bfill:%23171717%7D@media(prefers-color-scheme:dark)%7Bpath%7Bfill:%23e0e0e0%7D%7D%3C/style%3E%3Cpath d='M100 326a149 149 0 0 1 298 0z'/%3E%3Cpath d='M36 339h426v12H36z'/%3E%3C/svg%3E">

@@ -71,7 +71,7 @@
       return mark() + '<h1 class="auth-headline is-one-line">Forgot password?</h1>' +
         '<p class="auth-subline">Enter the email for your account and we’ll send you a link to reset it.</p>' +
         '<div class="auth-fields">' + authPillHtml("authEmail", "Email",
-          '<input class="auth-pill-input" id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" value="' + esc(authState.email) + '" aria-invalid="false" aria-describedby="authEmailErr">',
+          '<input class="auth-pill-input" id="authEmail" type="email" autocomplete="email" placeholder="Email address" value="' + esc(authState.email) + '" aria-invalid="false" aria-describedby="authEmailErr">',
           "authEmailErr", "authEmailTip") + "</div>" + msgHtml() +
         '<button type="submit" class="auth-primary">Send reset link</button>' +
         '<div class="auth-back-row"><button type="button" class="auth-back" id="authToLogin">Back to sign in</button></div>';

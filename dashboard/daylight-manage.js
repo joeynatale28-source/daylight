@@ -241,8 +241,8 @@
       var tile = make('<button type="button" class="dl-sw dl-sw-add" data-custom-toggle aria-expanded="' + (!custom.hidden) + '" title="Add a custom color" aria-label="Add a custom color">' + icon("plus", 14) + "</button>");
       tile.style.setProperty("--c", "transparent");
       tile.addEventListener("click", toggleCustom);
-      addWrap.appendChild(tile); saved.appendChild(addWrap);
-      yours.hidden = false;
+      /* the custom-colour "+" tile is not offered: colours come from the palette (saved custom colours still show and can be removed) */
+      yours.hidden = !mine.length;
     }
     function toggleCustom() {
       var open = custom.hidden;

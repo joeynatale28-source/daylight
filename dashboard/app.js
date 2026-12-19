@@ -819,6 +819,11 @@
         var m = el('<div class="menu' + (opts.className ? " " + opts.className : "") + '" role="menu"></div>');
         items.forEach(function (it) {
           if (it.sep) { m.appendChild(el('<div class="menu-sep"></div>')); return; }
+          if (it.head) {
+            var hi = (it.head.name || "?").trim().split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase(); }).slice(0, 2).join("") || "?";
+            m.appendChild(el('<div class="menu-head"><span class="avatar">' + (it.head.avatar ? '<img src="' + esc(it.head.avatar) + '" alt="">' : esc(hi)) + '</span><span class="menu-head-text"><span class="menu-head-name">' + esc(it.head.name || "") + '</span>' + (it.head.email ? '<span class="menu-head-email">' + esc(it.head.email) + "</span>" : "") + "</span></div>"));
+            return;
+          }
           if (it.label2) { m.appendChild(el('<div class="menu-label">' + esc(it.label2) + "</div>")); return; }
           var b = el('<button class="menu-item' + (it.danger ? " danger" : "") + '"' + (it.title ? ' title="' + esc(it.title) + '"' : "") + ">" + (it.right === "check" ? '<span class="mi-check-left">' + icon("check", 15) + "</span>" : "") + (it.dot ? '<span class="pop-dot" style="background:' + it.dot + ';margin:0;flex:none"></span>' : "") + (it.icon ? icon(it.icon, 16) : "") + (it.sub ? '<span class="mi-text"><span class="mi-label">' + esc(it.label) + '</span><span class="mi-sub">' + esc(it.sub) + "</span></span>" : '<span class="mi-label">' + esc(it.label) + "</span>") + (it.checkRight ? '<span class="mi-right">' + (it.selected ? icon("check", 15) : "") + "</span>" : "") + (it.right && it.right !== "check" ? '<span class="mi-right">' + icon(it.right, 15) + "</span>" : "") + "</button>");
           b.setAttribute("role", "menuitem"); if (it.id) b.setAttribute("data-menu-id", it.id);
@@ -835,7 +840,13 @@
         var left = opts.align === "right" ? r.right - mw : r.left;
         left = Math.max(8, Math.min(left, window.innerWidth - mw - 8));
         var top;
-        if (opts.above) { top = r.top - m.offsetHeight - 8; if (top < 8) top = 8; }
+        if (opts.beside && window.innerWidth >= 640) {
+          /* beside the trigger's column (right of the sidebar), bottom-aligned with it: covers nothing in the sidebar */
+          var sbr = sidebarEl.getBoundingClientRect();
+          left = Math.min(sbr.right + 8, window.innerWidth - m.offsetWidth - 8);
+          top = Math.max(8, Math.min(r.bottom - m.offsetHeight, window.innerHeight - m.offsetHeight - 8));
+        }
+        else if (opts.above) { top = r.top - m.offsetHeight - 8; if (top < 8) top = 8; }
         else {
           var pl = placeMenuV(m, anchor, function (h) { m.style.maxHeight = h + "px"; m.style.overflowY = "auto"; }, 12);
           top = pl.top;
@@ -1044,7 +1055,7 @@
       window.addEventListener("resize", function () { if (window.innerWidth >= 640 && isDrawerOpen()) closeDrawer(); });
       /* Public-sounding sidebar entries (Support heading, Support Center, Admin, Documentation, Help center, and the sidebar Settings row they anchor to)
          are hidden for Joey's internal use. Their code, routes (/dashboard/support, /dashboard/admin) and data stay. To bring them back, set this to true. */
-      window.DAYLIGHT_SHOW_PUBLIC_NAV = false;
+      if (typeof window.DAYLIGHT_SHOW_PUBLIC_NAV === "undefined") window.DAYLIGHT_SHOW_PUBLIC_NAV = false;   /* set in dashboard/flags.js */
       function renderSidebar() {
         sidebarEl.classList.toggle("rail", state.sidebarRail);
         sidebarEl.innerHTML = "";
@@ -1195,10 +1206,11 @@
           var rail = !!state.sidebarRail && window.innerWidth >= 640;
           var who = (window.daylightCloud && window.daylightCloud.user && window.daylightCloud.user.email) || window.__dlIdentityEmail || "";
           var m = openMenu(profileRow, [
-            { label2: state.profileName + (who ? " · " + who : "") },
+            { head: { name: state.profileName, email: who, avatar: state.avatarUrl } },
+            { sep: true },
             { id: "settings", icon: "settings", label: "Settings", fn: function () { closeDrawer(); openSettings("profile"); } },
             { id: "logout", icon: "logout", label: "Log out", danger: true, fn: function () { closeDrawer(); logOut(); } }
-          ], { above: true, matchWidth: !rail, className: "dl-account-menu" });
+          ], { above: true, beside: true, matchWidth: false, className: "dl-account-menu" });
           profileRow.setAttribute("aria-expanded", "true");
           var first = m.querySelector(".menu-item"); if (first) first.focus({ preventScroll: true });
           var watch = setInterval(function () { if (openMenuEl !== m) { clearInterval(watch); profileRow.setAttribute("aria-expanded", "false"); } }, 120);
@@ -1477,7 +1489,7 @@
           { icon: "droplet", label: "Color", fn: manage }
         ];
         if (owned) {
-          items.push({ icon: "users", label: "Sharing", fn: manage });
+          if (window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) items.push({ icon: "users", label: "Sharing", fn: manage });
           items.push({ icon: "bell", label: "Default reminder", fn: manage });
         }
         items.push({ icon: "download", label: holidays ? "Export .ics (" + TODAY.getFullYear() + ")" : "Export .ics", fn: function () { if (window.daylightExportCalendar) window.daylightExportCalendar(cal); } });
@@ -3689,6 +3701,7 @@
           ["Search", "Jump straight to search from anywhere.", [[mod], ["K"]]],
           ["Open settings", "Toggle the settings popup.", [[mod], [","]]],
           ["New event", "Create an event on the selected day.", [["N"]]],
+          ["Month / Week / Day / Agenda", "Switch the calendar view (also Settings → Default Calendar View).", [["M"], ["W"], ["D"], ["A"]]],
           ["Go to today", "Jump the calendar back to today.", [["T"]]],
           ["Previous period", "Page the calendar back a month, week, or day.", [["←"]]],
           ["Next period", "Page the calendar forward a month, week, or day.", [["→"]]],
@@ -3973,7 +3986,7 @@
         var pw = authState.password || "";
         var nameField = "";   /* sign-up no longer asks for a name: the welcome step after the first sign-in does */
         var emailField = authPillHtml("authEmail", "Email",
-          '<input class="auth-pill-input" id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" value="' + esc(authState.email) + '" aria-invalid="false" aria-describedby="authEmailErr">',
+          '<input class="auth-pill-input" id="authEmail" type="email" autocomplete="email" placeholder="Email address" value="' + esc(authState.email) + '" aria-invalid="false" aria-describedby="authEmailErr">',
           "authEmailErr", "authEmailTip");
         var pwField =
           '<div class="auth-field"><div class="auth-pill" data-pill-for="authPassword"><span class="auth-pill-label">Password</span>' +
@@ -4482,6 +4495,7 @@
           if (!blocked) {
             if (e.key === "n" || e.key === "N") { e.preventDefault(); openEventForm(null, state.selected); }
             else if (e.key === "t" || e.key === "T") { e.preventDefault(); goToday(); }
+            else if ("mwdaMWDA".indexOf(e.key) > -1 && e.key.length === 1) { e.preventDefault(); setView({ m: "month", w: "week", d: "day", a: "agenda" }[e.key.toLowerCase()]); }
             else if (e.key === "ArrowLeft") { e.preventDefault(); pageBy(-1, false); }
             else if (e.key === "ArrowRight") { e.preventDefault(); pageBy(1, false); }
           }

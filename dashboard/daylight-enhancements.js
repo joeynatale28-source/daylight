@@ -1,7 +1,7 @@
 /* Daylight calendar color picker — shared by owned calendars and subscriptions. */
 (function(){
 "use strict";
-const colors=Array.from({length:24},(_,i)=>hsv((i*15)%360,0.82,0.94)).concat(["#737373","#A3A3A3","#D4D4D4","#FFFFFF","#111111"]);
+const colors=Array.from({length:24},(_,i)=>hsv((i*15)%360,0.56,0.86)).concat(["#737373","#A3A3A3","#D4D4D4","#111111"]);
 function savedColors(){return Array.isArray(state.customColors)?state.customColors.filter(x=>/^#[0-9A-F]{6}$/i.test(x)).slice(0,30):[]}
 function hsv(h,s,v){let c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c,r=0,g=0,b=0;if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}return "#"+[r,g,b].map(n=>Math.round((n+m)*255).toString(16).padStart(2,"0")).join("").toUpperCase()}
 function hsvFromHex(value){
