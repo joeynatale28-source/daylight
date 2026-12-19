@@ -47,7 +47,7 @@ for(const theme of ['dark','light']){
   // ================= Fix 2: Support section directly above the account block
   const sb=await page.evaluate(()=>{const sb=document.querySelector('#sidebar');const q=s=>sb.querySelector(s).getBoundingClientRect();const lists=[...sb.querySelectorAll('.cal-list')];const subs=lists[lists.length-1].getBoundingClientRect();const lab=[...sb.querySelectorAll('.side-label')].find(l=>/Support/.test(l.textContent)).querySelector('span').getBoundingClientRect();const rows=[...sb.querySelectorAll('.side-row')];const set=rows[rows.length-1].getBoundingClientRect();const prof=q('.profile-wrap');
    return {order:rows.map(r=>r.getAttribute('title')).slice(-3),gapAboveSupport:Math.round(lab.top-subs.bottom),gapSettingsProfile:Math.round(prof.top-set.bottom),profBottom:Math.round(prof.bottom),sbBottom:Math.round(sb.getBoundingClientRect().bottom)}});
-  check(T('sidebar: the Support section sits right above the account block; the leftover space is ABOVE it'),sb.gapSettingsProfile<=40&&sb.gapAboveSupport>=sb.gapSettingsProfile+20&&sb.sbBottom-sb.profBottom<=16&&sb.order.join()==='Admin,Documentation,Settings',J(sb));
+  check(T('sidebar: Support / Admin / Documentation sit in a quiet footer group right above the account block (no Settings row — one Settings only)'),sb.gapSettingsProfile<=40&&sb.sbBottom-sb.profBottom<=16&&sb.order.join()==='Support Center,Admin,Documentation',J(sb));
   await shot('2-sidebar');
   await page.evaluate(()=>{state.sidebarRail=true;renderSidebar()});await sleep(500);
   const rail=await page.evaluate(()=>{const sb=document.querySelector('#sidebar');const rows=[...sb.querySelectorAll('.side-row')];const set=rows[rows.length-1].getBoundingClientRect(),prof=sb.querySelector('.profile-wrap').getBoundingClientRect();return {last:rows[rows.length-1].getAttribute('title'),gap:Math.round(prof.top-set.bottom),bottoms:sb.getBoundingClientRect().bottom-prof.bottom}});
@@ -78,7 +78,7 @@ for(const theme of ['dark','light']){
   // ================= Fix 5: today has ONE highlight
   await page.evaluate(()=>{state.view='month';state.cursor=new Date(TODAY);state.selected=new Date(TODAY);renderAll(false)});await sleep(600);
   const td=await page.evaluate(()=>{const c=document.querySelector('.day-cell.today');return {cell:getComputedStyle(c).backgroundColor,disc:getComputedStyle(c.querySelector('.day-num')).backgroundColor,sel:c.classList.contains('sel')}});
-  check(T('Month: today (even when selected) keeps the number disc and has NO tinted cell'),td.cell==='rgba(0, 0, 0, 0)'&&td.disc!=='rgba(0, 0, 0, 0)'&&td.sel,J(td));
+  check(T('Month: today (even when selected) keeps the number disc AND a subtle cell tint'),td.cell!=='rgba(0, 0, 0, 0)'&&td.disc!=='rgba(0, 0, 0, 0)'&&td.sel,J(td));
   await shot('5-today');
 
   // ================= Fix 6: the owned-calendar menu

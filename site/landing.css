@@ -721,3 +721,8 @@ html{scroll-padding-top:84px}
 .strip-x{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;border:0;background:transparent;color:inherit;opacity:.72;cursor:pointer;display:grid;place-items:center;padding:0;transition:opacity 150ms linear,background 150ms linear}
 .strip-x:hover{opacity:1;background:rgba(0,0,0,.14)}
 .strip-x:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+
+/* Phase 1 polish: keep feature-mock text legible at small panel widths */
+.mk{font-size:max(calc(100cqw / 42),11.5px)}
+.mk .ev{font-size:max(.8em,10px)}
+.mk .wk i,.mk .cap{font-size:max(.85em,10px)}
