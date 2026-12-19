@@ -1594,8 +1594,7 @@
            view from anywhere. In the Tasks section the cluster is
            hidden — Tasks has its own header inside its view — but
            the band itself keeps the same compact height. There is
-           still no Day/Week/Month switcher here: that lives in
-           Settings. */
+           no Day/Week/Month switcher here: view selection lives in Settings. */
         var hdr = document.getElementById("headerBand");
         hdr.innerHTML = "";
         var ham = el('<button class="icon-btn hamburger-btn" title="Open sidebar" aria-label="Open sidebar">' + icon("menu", 21) + "</button>");
@@ -1627,11 +1626,6 @@
           }
           tb.querySelector("#tbToday").addEventListener("click", function () { goTodayMonth(); });
           hdr.appendChild(tb);
-          var sw = el('<div class="view-switch" role="tablist" aria-label="Calendar view">' + ["month", "week", "day", "agenda"].map(function (v) {
-            return '<button type="button" role="tab" class="view-opt' + (state.view === v ? " active" : "") + '" data-view="' + v + '" aria-selected="' + (state.view === v) + '" title="' + VIEW_NAMES[v] + " (" + VIEW_NAMES[v].charAt(0) + ')">' + VIEW_NAMES[v] + "</button>";
-          }).join("") + "</div>");
-          [].forEach.call(sw.querySelectorAll(".view-opt"), function (b) { b.addEventListener("click", function () { setView(b.getAttribute("data-view")); }); });
-          hdr.appendChild(sw);
         }
         if (state.view === "day" && state.section === "calendar") {
           var back = el('<button class="back-btn" id="tbBack" title="Back" aria-label="Back">' + icon("arrowL", 15) + "Back</button>");
@@ -3695,7 +3689,6 @@
           ["Search", "Jump straight to search from anywhere.", [[mod], ["K"]]],
           ["Open settings", "Toggle the settings popup.", [[mod], [","]]],
           ["New event", "Create an event on the selected day.", [["N"]]],
-          ["Month / Week / Day / Agenda", "Switch the calendar view.", [["M"], ["W"], ["D"], ["A"]]],
           ["Go to today", "Jump the calendar back to today.", [["T"]]],
           ["Previous period", "Page the calendar back a month, week, or day.", [["←"]]],
           ["Next period", "Page the calendar forward a month, week, or day.", [["→"]]],
@@ -4489,7 +4482,6 @@
           if (!blocked) {
             if (e.key === "n" || e.key === "N") { e.preventDefault(); openEventForm(null, state.selected); }
             else if (e.key === "t" || e.key === "T") { e.preventDefault(); goToday(); }
-            else if ("mwdaMWDA".indexOf(e.key) > -1 && e.key.length === 1) { e.preventDefault(); setView({ m: "month", w: "week", d: "day", a: "agenda" }[e.key.toLowerCase()]); }
             else if (e.key === "ArrowLeft") { e.preventDefault(); pageBy(-1, false); }
             else if (e.key === "ArrowRight") { e.preventDefault(); pageBy(1, false); }
           }
