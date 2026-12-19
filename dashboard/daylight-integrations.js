@@ -633,9 +633,7 @@
       try{localStorage.setItem('daylight-feed-visibility:'+cloud.user.id,JSON.stringify(prefs))}catch{}
     };
     row.querySelector('.cal-check')?.addEventListener('click',persist);
-    const menu=html('<button class="icon-btn cal-menu-btn" title="Subscription options" aria-label="Options for '+esc(cal.name)+'">'+icon('dotsV',16)+'</button>');
-    menu.onclick=()=>{if(window.daylightCalendarSettings)window.daylightCalendarSettings(cal);else manageSubscription(cal,menu)};
-    row.append(menu);return row;   /* no eye toggle on subscribed rows: the row's checkbox already shows and hides it */
+    return row;   /* the row's own ⋮ menu is added by the sidebar (calRow); no eye toggle here: the checkbox shows and hides it */
   };
   window.daylightOpenSubscriptions=function(){openSettings('data');};
   /* What the Manage dialog needs to show and change a subscribed calendar. */
@@ -673,12 +671,14 @@
       const dlg=stdDialog('Add to Subscriptions',{variant:'dl-chooser'});
       dlg.body.innerHTML='<div class="dl-opts">'+
         [['ical','link','iCal link','Subscribe to a calendar by URL'],
-         ['ics','upload','ICS file','Upload an .ics file from your device']].map(o=>
+         ['ics','upload','ICS file','Upload an .ics file from your device']].concat(window.daylightHasHolidays&&!window.daylightHasHolidays()?[['hol','calendar','US Holidays','Add the built-in US Holidays calendar back']]:[]).map(o=>
           '<button type="button" class="dl-opt" data-opt="'+o[0]+'"><span class="dl-opt-ic">'+icon(o[1],20)+'</span><span class="dl-opt-text"><span class="dl-opt-title">'+o[2]+'</span><span class="dl-opt-sub">'+esc(o[3])+'</span></span></button>').join('')+'</div>';
       dlg.foot.remove();
       const go=fn=>()=>{dlg.close();fn()};
       dlg.body.querySelector('[data-opt="ical"]').addEventListener('click',go(()=>window.daylightSubscribeDialog({back:true})));
       dlg.body.querySelector('[data-opt="ics"]').addEventListener('click',go(openIcsForm));
+      const holBtn=dlg.body.querySelector('[data-opt="hol"]');
+      if(holBtn)holBtn.addEventListener('click',go(()=>window.daylightAddHolidays&&window.daylightAddHolidays()));
       dlg.body.querySelector('.dl-opt').focus();
     };
 

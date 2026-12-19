@@ -451,8 +451,8 @@
       function checkColorFor(colorKey) { if(/^#[0-9a-f]{6}$/i.test(colorKey)){var c=parseInt(colorKey.slice(1),16);return ((c>>16)*.299+((c>>8)&255)*.587+(c&255)*.114)>160?"#151515":"#fff";} return colorKey === "amber" ? "#171717" : "#ffffff"; }
       function fmtGoogleWhen(occ) {
         var ev = occ.ev;
-        var startDay = DOWS[occ.start.getDay()] + ", " + MONTHS[occ.start.getMonth()] + " " + occ.start.getDate();
-        var endDay = DOWS[sod(occ.end).getDay()] + ", " + MONTHS[sod(occ.end).getMonth()] + " " + sod(occ.end).getDate();
+        var startDay = DOWS[occ.start.getDay()] + ", " + MONTHS[occ.start.getMonth()] + " " + occ.start.getDate() + ", " + occ.start.getFullYear();
+        var endDay = DOWS[sod(occ.end).getDay()] + ", " + MONTHS[sod(occ.end).getMonth()] + " " + sod(occ.end).getDate() + ", " + sod(occ.end).getFullYear();
         if (ev.allDay) {
           if (sameDay(sod(occ.start), sod(occ.end))) return startDay;
           return startDay + " – " + endDay;
@@ -677,6 +677,35 @@
         return list;
       }
       window.daylightHolidaysForYear = usHolidaysForYear;
+      /* Display-only descriptions for the built-in US Holidays, keyed by normalised name (never stored in event data). */
+      var HOLIDAY_INFO = {
+        "new years day": "New Year's Day marks the first day of the year. It is a US federal holiday.",
+        "new years eve": "New Year's Eve is the last day of the year, celebrated with countdowns and fireworks.",
+        "martin luther king jr day": "Honors civil rights leader Martin Luther King Jr. It is a US federal holiday on the third Monday of January.",
+        "groundhog day": "A February 2 tradition in which a groundhog's shadow is said to predict the rest of winter.",
+        "valentines day": "February 14, a day for showing love and affection with cards and gifts. Not a federal holiday.",
+        "presidents day": "Honors US presidents, especially George Washington. It is a federal holiday on the third Monday of February.",
+        "st patricks day": "March 17 celebrates Saint Patrick and Irish heritage with parades and green clothing. Not a federal holiday.",
+        "easter": "The Christian celebration of the resurrection of Jesus, on a Sunday in spring. Not a federal holiday.",
+        "mothers day": "Honors mothers and mother figures, on the second Sunday of May. Not a federal holiday.",
+        "memorial day": "Honors Americans who died serving in the military. It is a federal holiday on the last Monday of May.",
+        "fathers day": "Honors fathers and father figures, on the third Sunday of June. Not a federal holiday.",
+        "juneteenth": "Commemorates the end of slavery in the US, on June 19, 1865. It became a federal holiday in 2021.",
+        "independence day": "July 4 celebrates the 1776 adoption of the Declaration of Independence. It is a federal holiday marked with fireworks and cookouts.",
+        "labor day": "Honors American workers and the labor movement. It is a federal holiday on the first Monday of September.",
+        "columbus day": "Commemorates Christopher Columbus's 1492 arrival in the Americas, on the second Monday of October. It is a federal holiday, and many places mark Indigenous Peoples' Day instead.",
+        "halloween": "October 31, known for costumes and trick-or-treating. Not a federal holiday.",
+        "election day": "The Tuesday after the first Monday in November, when Americans vote. Not a federal holiday.",
+        "veterans day": "November 11 honors all who have served in the US armed forces. It is a federal holiday.",
+        "thanksgiving": "A day to give thanks, celebrated with a family feast on the fourth Thursday of November. It is a federal holiday.",
+        "hanukkah": "The Jewish eight-day Festival of Lights, marked by lighting the menorah. Not a federal holiday.",
+        "christmas eve": "The evening before Christmas, marked with family gatherings and church services. Not a federal holiday.",
+        "christmas day": "Celebrates the birth of Jesus Christ. In the US it is a federal holiday spent with family and gift-giving."
+      };
+      function holidayInfo(title) {
+        var key = String(title || "").toLowerCase().replace(/['\u2019.]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+        return HOLIDAY_INFO[key] || "A holiday observed in the United States.";
+      }
       function builtinCal() {
         /* There is exactly one authoritative built-in US Holidays calendar. */
         for (var i = 0; i < state.calendars.length; i++)
@@ -1072,6 +1101,7 @@
         taskNav.addEventListener("click", function () { showTasks(); });
         nav.appendChild(calNav); nav.appendChild(taskNav);
         sidebarEl.appendChild(nav);
+        if (!state.sidebarRail) sidebarEl.appendChild(renderMiniCal());
         /* Two calendar sections. "My calendars" holds owned calendars;
            "Subscriptions" holds subscribed calendars, including US Holidays. */
         /* skeleton only while the account is still loading AND the placeholder identity is in place (real data, however it arrived, is never hidden) */
@@ -1362,10 +1392,48 @@
         });
         return grip;
       }
+      /* Sidebar mini calendar. Its ‹ › browse months on their own; clicking a date jumps the main view (same Month/Week/Day/Agenda) there;
+         paging the main view carries the mini month and the highlighted day along with it. */
+      function renderMiniCal() {
+        var wrap = el('<div class="rail-hide" id="miniWrap"></div>');
+        var mainMonth = state.cursor.getFullYear() * 12 + state.cursor.getMonth();
+        if (!state.miniCursor || state._miniFollow !== mainMonth) { state._miniFollow = mainMonth; state.miniCursor = dt(state.cursor.getFullYear(), state.cursor.getMonth(), 1); }
+        var mc = state.miniCursor;
+        var head = el('<div class="mini-head"><span class="mini-title">' + MONTHS[mc.getMonth()] + " " + mc.getFullYear() + '</span><span class="mini-navs"><button class="mini-nav" title="Previous month" aria-label="Previous month">' + icon("chevL", 14) + '</button><button class="mini-nav" title="Next month" aria-label="Next month">' + icon("chevR", 14) + "</button></span></div>");
+        var navs = head.querySelectorAll(".mini-nav");
+        navs[0].addEventListener("click", function () { state.miniCursor = addMonths(state.miniCursor, -1); renderSidebar(); });
+        navs[1].addEventListener("click", function () { state.miniCursor = addMonths(state.miniCursor, 1); renderSidebar(); });
+        wrap.appendChild(head);
+        var wdLabels = ["S", "M", "T", "W", "T", "F", "S"];
+        wrap.appendChild(el('<div class="mini-weekdays">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return "<span>" + wdLabels[(state.weekStart + i) % 7] + "</span>"; }).join("") + "</div>"));
+        var grid = el('<div id="miniGrid"></div>');
+        var start = weekStartOf(new Date(mc.getFullYear(), mc.getMonth(), 1));
+        var selDay = state.selected ? sod(state.selected) : sod(state.cursor);
+        for (var w = 0; w < 6; w++) {
+          var row = el('<div class="mini-week"></div>');
+          for (var d = 0; d < 7; d++) {
+            (function (date) {
+              var inMonth = date.getMonth() === mc.getMonth();
+              var b = el('<button type="button" class="mini-day' + (inMonth ? "" : " dim") + (sameDay(date, TODAY) ? " today" : "") + (sameDay(date, selDay) ? " sel" : "") + '" aria-label="' + esc(DOWS[date.getDay()] + ", " + MONTHS[date.getMonth()] + " " + date.getDate() + ", " + date.getFullYear()) + '"><span class="num">' + date.getDate() + "</span></button>");
+              b.addEventListener("click", function () {
+                state.section = "calendar";
+                state.selected = sod(date); state.cursor = sod(date);
+                if (date.getMonth() !== state.miniCursor.getMonth() || date.getFullYear() !== state.miniCursor.getFullYear()) state.miniCursor = dt(date.getFullYear(), date.getMonth(), 1);
+                renderAll(false);
+                closeDrawer();
+              });
+              row.appendChild(b);
+            })(addDays(start, w * 7 + d));
+          }
+          grid.appendChild(row);
+        }
+        wrap.appendChild(grid);
+        return wrap;
+      }
       function calRow(cal) {
         var row = el('<div class="cal-row"></div>');
         if (!state.sidebarRail) row.appendChild(calGrip(cal, row));
-        var chk = el('<button class="cal-check' + (cal.hidden ? " off" : "") + '" style="background:' + dotOf(cal) + ";border-color:" + dotOf(cal) + ";color:" + checkColorFor(cal.color) + '" title="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-label="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-pressed="' + (!cal.hidden) + '">' + icon("check", 13) + "</button>");
+        var chk = el('<button class="cal-check' + (cal.hidden ? " off" : "") + (isNearWhite(dotOf(cal)) ? " is-light" : "") + '" style="background:' + dotOf(cal) + ";border-color:" + dotOf(cal) + ";color:" + checkColorFor(cal.color) + '" title="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-label="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-pressed="' + (!cal.hidden) + '">' + icon("check", 13) + "</button>");
         chk.addEventListener("click", function () { animateCalendarToggle(cal); });
         row.appendChild(chk);
         var name = el('<span class="cal-name' + (cal.hidden ? " off" : "") + '">' + esc(cal.name) + "</span>");
@@ -1381,29 +1449,47 @@
            read-only is expressed by the section they live in and by
            their events' popovers, not by chrome on the row. Only
            owned calendars (My calendars) get the options menu. */
-        if (!isSubscribed(cal) || cal.id === "holidays" || cal.remoteShareId) {
-          var mb = el('<button class="icon-btn cal-menu-btn" title="Calendar settings" aria-label="Settings for ' + esc(cal.name) + '">' + icon("dotsV", 16) + "</button>");
-          mb.addEventListener("click", function () { openCalMenu(mb, cal, row); });
-          row.appendChild(mb);
-        }
+        var mb = el('<button class="icon-btn cal-menu-btn" title="Manage ' + esc(cal.name) + '" aria-label="Manage ' + esc(cal.name) + '" aria-haspopup="menu">' + icon("dotsV", 16) + "</button>");
+        mb.addEventListener("click", function () { openCalMenu(mb, cal, row); });
+        row.appendChild(mb);
         return row;
       }
+      function isNearWhite(c) { if (!/^#[0-9a-f]{6}$/i.test(c || "")) return false; var n = parseInt(c.slice(1), 16); return ((n >> 16) & 255) > 225 && ((n >> 8) & 255) > 225 && (n & 255) > 225; }
       /* A calendar that is YOURS: not a subscription, not shared with you, not an event share, not the built-in US Holidays. */
       function isOwnedCalendar(cal) { return !!cal && !isSubscribed(cal) && !cal.remoteShareId && !cal.eventShare && !cal.remoteSubscriptionId && cal.id !== "holidays" && !cal.builtin; }
       function openCalMenu(anchor, cal, row) {
-        /* The ⋯ button: for your own calendars a menu (Manage, Delete calendar); everything else keeps its existing behavior
-           (shared and US Holidays open the calendar settings popup; subscriptions keep their own manager). */
-        if (isSubscribed(cal) && cal.id !== "holidays" && !cal.remoteShareId) return;
+        /* One menu for every calendar row, same order and sizing; only the last (destructive) item depends on the calendar's type. */
         closeMenu(); closePopover();
-        if (isOwnedCalendar(cal)) {
-          openMenu(anchor, [
-            { icon: "settings", label: "Manage", fn: function () { if (window.daylightCalendarSettings) window.daylightCalendarSettings(cal); } },
-            { icon: "trash", label: "Delete calendar", danger: true, fn: function () { confirmDeleteCalendar(cal); } }
-          ], { align: "left" });
-          return;
+        var manage = function () { if (window.daylightCalendarSettings) window.daylightCalendarSettings(cal); };
+        var owned = isOwnedCalendar(cal), holidays = cal.id === "holidays" || !!cal.builtin;
+        var items = [
+          { icon: "settings", label: "Manage calendar", fn: manage },
+          { icon: "droplet", label: "Color", fn: manage }
+        ];
+        if (owned) {
+          items.push({ icon: "users", label: "Sharing", fn: manage });
+          items.push({ icon: "bell", label: "Default reminder", fn: manage });
         }
-        if (window.daylightCalendarSettings) window.daylightCalendarSettings(cal);
+        items.push({ icon: "download", label: holidays ? "Export .ics (" + TODAY.getFullYear() + ")" : "Export .ics", fn: function () { if (window.daylightExportCalendar) window.daylightExportCalendar(cal); } });
+        items.push({ sep: true });
+        if (owned) items.push({ icon: "trash", label: "Delete calendar", danger: true, fn: function () { confirmDeleteCalendar(cal); } });
+        else if (holidays) items.push({ icon: "trash", label: "Unsubscribe", danger: true, fn: function () {
+          openConfirm({ title: "Unsubscribe from US Holidays?", body: "US Holidays disappears from your calendar. You can add it back any time from Add to Subscriptions.", confirmLabel: "Unsubscribe", danger: true, fn: function () {
+            state.calendars = state.calendars.filter(function (c) { return c.id !== "holidays"; });
+            persistCalendarChange(); renderSidebar(); renderView(false); toast("US Holidays removed");
+          } });
+        } });
+        else if (cal.remoteShareId) items.push({ icon: "logout", label: "Leave calendar", danger: true, fn: manage });
+        else items.push({ icon: "trash", label: /following/i.test(cal.name) ? "Unfollow" : "Unsubscribe", danger: true, fn: manage });
+        openMenu(anchor, items, { align: "left" });
       }
+      /* US Holidays can be added back after unsubscribing (used by Add to Subscriptions). */
+      window.daylightHasHolidays = function () { return !!builtinCal(); };
+      window.daylightAddHolidays = function () {
+        if (builtinCal()) return;
+        state.calendars.push({ id: "holidays", name: "US Holidays", color: "amber", hidden: false, subscribed: true, shared: false, builtin: true });
+        persistCalendarChange(); renderSidebar(); renderView(false); toast("US Holidays added");
+      };
       function startRename(row, cal) {
         var nameEl = row.querySelector(".cal-name");
         var input = el('<input class="cal-rename" value="' + esc(cal.name) + '">');
@@ -1531,6 +1617,11 @@
           }
           tb.querySelector("#tbToday").addEventListener("click", function () { goTodayMonth(); });
           hdr.appendChild(tb);
+          var sw = el('<div class="view-switch" role="tablist" aria-label="Calendar view">' + ["month", "week", "day", "agenda"].map(function (v) {
+            return '<button type="button" role="tab" class="view-opt' + (state.view === v ? " active" : "") + '" data-view="' + v + '" aria-selected="' + (state.view === v) + '" title="' + VIEW_NAMES[v] + " (" + VIEW_NAMES[v].charAt(0) + ')">' + VIEW_NAMES[v] + "</button>";
+          }).join("") + "</div>");
+          [].forEach.call(sw.querySelectorAll(".view-opt"), function (b) { b.addEventListener("click", function () { setView(b.getAttribute("data-view")); }); });
+          hdr.appendChild(sw);
         }
         if (state.view === "day" && state.section === "calendar") {
           var back = el('<button class="back-btn" id="tbBack" title="Back" aria-label="Back">' + icon("arrowL", 15) + "Back</button>");
@@ -1562,10 +1653,10 @@
         if (window.daylightSyncIndicator) right.appendChild(window.daylightSyncIndicator());
         if (typeof dayArrows !== "undefined" && dayArrows && state.view === "day") right.appendChild(dayArrows);
         /* Month and Day views: a quiet overflow (⋯) menu, currently holding Print month */
-        if (state.section === "calendar" && (state.view === "month" || state.view === "day")) {
+        if (state.section === "calendar") {
           var moreBtn = el('<button class="icon-btn" title="More" aria-label="More" aria-haspopup="menu">' + icon("dotsH", 19) + "</button>");
           moreBtn.addEventListener("click", function () {
-            openMenu(moreBtn, [{ icon: "printer", label: "Print month", fn: function () { if (window.daylightPrintMonth) window.daylightPrintMonth(); } }], { align: "right" });
+            openMenu(moreBtn, [{ icon: "printer", label: "Print month", fn: function () { if (window.daylightPrintMonth) window.daylightPrintMonth(); } }], { align: "right", className: "dl-more-menu" });
           });
           right.appendChild(moreBtn);
         }
@@ -1627,6 +1718,23 @@
         state.cursor = addDays(state.cursor, dir);
         state.selected = sod(state.cursor);
         renderAll(true, dir);
+      }
+      var VIEW_NAMES = { month: "Month", week: "Week", day: "Day", agenda: "Agenda" };
+      function setView(v) {
+        if (!VIEW_NAMES[v]) return;
+        closeMenu(); closePopover();
+        var fromTasks = state.section !== "calendar";
+        if (v === state.view && !fromTasks) { closeDrawer(); return; }
+        if (v === "day") {
+          var vr = visibleRange();
+          if (TODAY >= vr[0] && TODAY < vr[1]) state.cursor = sod(TODAY);
+          else if (state.selected && state.selected >= vr[0] && state.selected < vr[1]) state.cursor = sod(state.selected);
+          state.selected = sod(state.cursor);
+        }
+        state.section = "calendar";
+        state.view = v; state.prevView = null; state.prevCursor = null;
+        renderAll(true, 1);
+        closeDrawer();
       }
       function goTodayMonth() {
         /* The header's back-to-today button: MONTH view anchored on
@@ -2471,9 +2579,8 @@
         if (!anchor || !anchor.style || !anchor.classList) return;
         selAnchor = anchor;
         selAnchorBg = anchor.style.background; selAnchorColor = anchor.style.color; selAnchorShadow = anchor.style.boxShadow;
-        anchor.style.background = dotOf(cal);
-        anchor.style.color = "#fff";
-        anchor.style.boxShadow = "none";
+        /* selection is a ring in the calendar's colour; the chip keeps its own fill (no saturation jump) */
+        anchor.style.boxShadow = "0 0 0 2px " + dotOf(cal);
         anchor.classList.add("ev-selected");
       }
       function clearSelected() {
@@ -2627,12 +2734,14 @@
           rows += '<div class="pop-row"><span class="pop-ic">' + icon("pin", 18) + '</span><span class="pop-main">' +
             esc(ev.loc) + '</span></div>';
         }
-        if (ev.desc) rows += '<div class="pop-row"><span class="pop-ic">' + icon("alignLeft", 18) + '</span><span class="pop-main pop-desc">' + esc(ev.desc) + "</span></div>";
+        var isHolidayEv = ev.cal === "holidays" || !!ev.builtin;
+        if (isHolidayEv && !ev.desc) rows += '<div class="pop-row"><span class="pop-ic">' + icon("alignLeft", 18) + '</span><span class="pop-main pop-desc">' + esc(holidayInfo(ev.title)) + "</span></div>";
+        else if (ev.desc) rows += '<div class="pop-row"><span class="pop-ic">' + icon("alignLeft", 18) + '</span><span class="pop-main pop-desc">' + esc(ev.desc) + "</span></div>";
         /* the calendar: its own row, below the description and above the reminder (the settled popover order) */
         rows += '<div class="pop-row"><span class="pop-ic">' + icon("calendar", 18) + '</span><span class="pop-main">' + calLine + "</span></div>";
         if (ev.declined) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main">Declined</span></div>';
         if (ev.reminder != null) rows += '<div class="pop-row"><span class="pop-ic">' + icon("bell", 18) + '</span><span class="pop-main">' + esc(fmtReminder(ev.reminder)) + "</span></div>";
-        if (readOnly) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main" style="color:var(--muted);font-size:13px">Read-only — you can\'t create, edit, or delete events on this calendar.</span></div>';
+        if (readOnly) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main" style="color:var(--muted);font-size:13px">' + (isHolidayEv ? "Read-only — from the US Holidays subscription. This event can\u2019t be edited or deleted; hide the US Holidays calendar to remove it." : "Read-only \u2014 from the " + esc(cal.name) + " subscription. This event can\u2019t be edited or deleted.") + '</span></div>';
         var p;
         if (bannerKey) {
           /* Banner layout (Google): illustration across the top, the
@@ -3576,6 +3685,7 @@
           ["Search", "Jump straight to search from anywhere.", [[mod], ["K"]]],
           ["Open settings", "Toggle the settings popup.", [[mod], [","]]],
           ["New event", "Create an event on the selected day.", [["N"]]],
+          ["Month / Week / Day / Agenda", "Switch the calendar view.", [["M"], ["W"], ["D"], ["A"]]],
           ["Go to today", "Jump the calendar back to today.", [["T"]]],
           ["Previous period", "Page the calendar back a month, week, or day.", [["←"]]],
           ["Next period", "Page the calendar forward a month, week, or day.", [["→"]]],
@@ -4369,6 +4479,7 @@
           if (!blocked) {
             if (e.key === "n" || e.key === "N") { e.preventDefault(); openEventForm(null, state.selected); }
             else if (e.key === "t" || e.key === "T") { e.preventDefault(); goToday(); }
+            else if ("mwdaMWDA".indexOf(e.key) > -1 && e.key.length === 1) { e.preventDefault(); setView({ m: "month", w: "week", d: "day", a: "agenda" }[e.key.toLowerCase()]); }
             else if (e.key === "ArrowLeft") { e.preventDefault(); pageBy(-1, false); }
             else if (e.key === "ArrowRight") { e.preventDefault(); pageBy(1, false); }
           }
