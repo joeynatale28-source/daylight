@@ -2161,3 +2161,15 @@ body.reduce-motion .icon-btn:active, body.reduce-motion .create-main:active, bod
 
 /* Icon rail: the same 8px gutters for the list's scroll area as the rail itself, so nothing pokes out sideways. */
 #sidebar.rail > .side-scroll { margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
+
+/* ---- Dec 19 kept: login caption under the calendar image (text only) ---- */
+.auth-art-tag{position:relative;margin:26px 2px 0;display:flex;flex-direction:column;gap:4px;text-align:left}
+.auth-art-tag b{font-size:16px;font-weight:650;color:var(--auth-text,var(--text));letter-spacing:-.01em}
+.auth-art-tag span{font-size:13.5px;line-height:1.45;color:var(--auth-muted)}
+
+/* ---- Dec 19 kept: alignment only ---- */
+/* month: weekday labels centre over the date numbers (a 28px box starting 6px into the cell) */
+@media (min-width: 640px) { .dow-cell { width: 40px; padding-left: 0; padding-right: 0; text-align: center; } }
+/* sidebar: logo and account avatar sit on the same 34px left edge as the nav icons and section labels */
+#sidebar:not(.rail) .brand-home { padding-left: 8px; }
+#sidebar:not(.rail) .profile-row .avatar { margin-left: 2px; }

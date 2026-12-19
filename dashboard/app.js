@@ -3664,7 +3664,7 @@
             (!out && bars[d] ? '<span class="bar" style="background:' + bars[d] + '"></span>' : "") +
             (!out && d === chipDay ? '<span class="auth-art-chip" style="background:color-mix(in srgb, ' + cardDot + ' 24%, var(--auth-card));box-shadow:inset 3px 0 0 ' + cardDot + '">' + cardTitle + "</span>" : "") + "</div>";
         }
-        return '<div class="auth-art"><div class="auth-art-float"><p class="auth-art-month">' + MONTHS[mo] + '</p><div class="auth-art-grid">' + dows + cells + "</div></div></div>";
+        return '<div class="auth-art"><div class="auth-art-float"><p class="auth-art-month">' + MONTHS[mo] + '</p><div class="auth-art-grid">' + dows + cells + '</div></div><p class="auth-art-tag"><b>Your whole week, one calm place.</b><span>Month, Week, Day and Agenda views, tasks, and reminders — free, nothing to install.</span></p></div>';
       }
       function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || "").trim()); }
       function pwRules(pw) {
