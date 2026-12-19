@@ -2013,7 +2013,7 @@
             function apply(count){
               chips.forEach(function(chip,i){chip.hidden=i>=count;});
               var hidden=chips.length-count+folded;
-              more.textContent="+"+hidden+" more";more.hidden=hidden===0;
+              more.innerHTML="+"+hidden+'<span class="ml-w"> more</span>';more.setAttribute("aria-label","+"+hidden+" more events");more.hidden=hidden===0;
             }
             function overflows(){
               var edge=limit(),last=null;

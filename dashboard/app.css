@@ -2325,3 +2325,6 @@ body.reduce-motion .icon-btn:active, body.reduce-motion .create-main:active, bod
 
 /* the [hidden] attribute must win over any display rule above (folded bars / "+N more" pills) */
 .dl-continuous-bar[hidden],.more-link[hidden],.chip[hidden]{display:none !important}
+
+/* ---- Phase 2 / item 68: phone pass at 390px ---- */
+@media (max-width:600px){.more-link .ml-w{display:none}.more-link{padding:1px 8px;min-width:0}}
