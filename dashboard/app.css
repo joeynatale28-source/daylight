@@ -2209,3 +2209,25 @@ body.reduce-motion .icon-btn:active, body.reduce-motion .create-main:active, bod
 .dl-more-menu { min-width: 0; width: max-content; }
 /* selected event chip: outline ring only, fill and text unchanged */
 .ev-selected { z-index: 2; }
+
+/* ---- Final polish (Dec 19): sticky sidebar top/bottom, even rows, compact Create ---- */
+#sidebar > .side-top { flex: none; display: flex; flex-direction: column; }
+#sidebar > .side-scroll { scroll-snap-type: y proximity; }
+#sidebar > .side-scroll.fade-b { -webkit-mask-image: none; mask-image: none; }
+#sidebar .cal-row { scroll-snap-align: start; }
+#sidebar .cal-row, #sidebar .cal-row.has-owner { height: 36px !important; min-height: 36px !important; padding-top: 0 !important; padding-bottom: 0 !important; align-items: center; }
+#sidebar .cal-row.has-owner { height: 44px !important; min-height: 44px !important; }
+#sidebar:not(.rail) .cal-row .cal-name { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; overflow-wrap: normal; }
+#sidebar .cal-row .cal-check { align-self: center; }
+.mini-week.sel-week { background: var(--hover); border-radius: 14px; }
+.mini-day.dim { color: var(--muted); opacity: .7; }
+#miniWrap { padding-top: 2px; }
+/* Create: a compact pill, chevron beside the label */
+@media (min-width: 900px), (max-width: 639px) {
+  #sidebar:not(.rail) .create-pill { align-self: flex-start; }
+  #sidebar:not(.rail) .create-main { flex: 0 0 auto; }
+  #sidebar:not(.rail) .create-chev { margin-left: 4px; }
+}
+#sidebar:not(.rail) .create-main { height: 44px; padding: 0 16px 0 14px; gap: 8px; }
+#sidebar:not(.rail) .create-pill { border-radius: 22px; box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,.12)); }
+.menu.dl-create-menu { width: auto; min-width: 180px; }

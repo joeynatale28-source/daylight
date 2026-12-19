@@ -1042,6 +1042,9 @@
       }
       function isDrawerOpen() { return sidebarEl.classList.contains("drawer-open"); }
       window.addEventListener("resize", function () { if (window.innerWidth >= 640 && isDrawerOpen()) closeDrawer(); });
+      /* Public-sounding sidebar entries (Support heading, Support Center, Admin, Documentation, Help center, and the sidebar Settings row they anchor to)
+         are hidden for Joey's internal use. Their code, routes (/dashboard/support, /dashboard/admin) and data stay. To bring them back, set this to true. */
+      window.DAYLIGHT_SHOW_PUBLIC_NAV = false;
       function renderSidebar() {
         sidebarEl.classList.toggle("rail", state.sidebarRail);
         sidebarEl.innerHTML = "";
@@ -1161,10 +1164,10 @@
         }
         /* the bottom cluster (Support section + account block) moves as one: leftover space sits ABOVE it, the profile stays pinned */
         sidebarEl.appendChild(el('<div class="side-spacer"></div>'));
-        if (!state.sidebarRail) sidebarEl.appendChild(el('<div class="side-label rail-hide"><span>Support</span></div>'));
+        if (window.DAYLIGHT_SHOW_PUBLIC_NAV && !state.sidebarRail) sidebarEl.appendChild(el('<div class="side-label rail-hide"><span>Support</span></div>'));
         var help = el('<button class="side-row" title="Help center">' + icon("lifebuoy", 18) + '<span class="rail-hide">Help center</span></button>');
         help.addEventListener("click", function () { closeDrawer(); openHelp(); });
-        sidebarEl.appendChild(help);
+        if (window.DAYLIGHT_SHOW_PUBLIC_NAV) sidebarEl.appendChild(help);
         if(state.sidebarRail){
           var expand=el('<button class="side-row sidebar-expand" title="Expand sidebar" aria-label="Expand sidebar">'+icon("expand",18)+'<span class="rail-hide">Expand sidebar</span></button>');
           expand.addEventListener("click",function(){state.sidebarRail=false;renderSidebar()});
@@ -1172,7 +1175,7 @@
         }
         var set = el('<button class="side-row" title="Settings">' + icon("settings", 18) + '<span class="rail-hide">Settings</span></button>');
         set.addEventListener("click", function () { closeDrawer(); openSettings("profile"); });
-        sidebarEl.appendChild(set);
+        if (window.DAYLIGHT_SHOW_PUBLIC_NAV) sidebarEl.appendChild(set);
         var profileInitials = state.profileName.trim().split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase(); }).slice(0, 2).join("") || "?";
         var pw = el(
           '<div class="profile-wrap"><button class="profile-row" title="Account">' +
@@ -1190,7 +1193,9 @@
         profileRow.addEventListener("click", function () {
           if (openMenuEl && openMenuEl.classList.contains("dl-account-menu")) { closeMenu(); return; }
           var rail = !!state.sidebarRail && window.innerWidth >= 640;
+          var who = (window.daylightCloud && window.daylightCloud.user && window.daylightCloud.user.email) || window.__dlIdentityEmail || "";
           var m = openMenu(profileRow, [
+            { label2: state.profileName + (who ? " · " + who : "") },
             { id: "settings", icon: "settings", label: "Settings", fn: function () { closeDrawer(); openSettings("profile"); } },
             { id: "logout", icon: "logout", label: "Log out", danger: true, fn: function () { closeDrawer(); logOut(); } }
           ], { above: true, matchWidth: !rail, className: "dl-account-menu" });
@@ -1203,14 +1208,18 @@
         (function () {
           var kids = Array.prototype.slice.call(sidebarEl.children), spacer = sidebarEl.querySelector(":scope > .side-spacer"), at = kids.indexOf(spacer);
           if (at < 0) return;
-          var scrollBox = el('<div class="side-scroll"></div>'), bottomBox = el('<div class="side-bottom"></div>');
-          kids.slice(0, at).forEach(function (n) { scrollBox.appendChild(n); });
+          var scrollBox = el('<div class="side-scroll"></div>'), bottomBox = el('<div class="side-bottom"></div>'), topBox = el('<div class="side-top"></div>');
+          /* Brand, Create, Calendar/Tasks and the mini calendar stay put; only the calendar lists scroll; the account block stays pinned below. */
+          var firstList = kids.findIndex(function (n) { return n.classList && n.classList.contains("side-label"); });
+          if (firstList < 0 || firstList > at) firstList = 0;
+          kids.slice(0, firstList).forEach(function (n) { topBox.appendChild(n); });
+          if (firstList > 0) sidebarEl.appendChild(topBox);
+          kids.slice(firstList, at).forEach(function (n) { scrollBox.appendChild(n); });
           kids.slice(at + 1).forEach(function (n) { bottomBox.appendChild(n); });
           spacer.remove();
           sidebarEl.appendChild(scrollBox); sidebarEl.appendChild(bottomBox);
           /* a row is never shown cut in half at the scroll edge: the edge fades while there is more below, and is clear once you reach the end */
-          var fade = function () { scrollBox.classList.toggle("fade-b", scrollBox.scrollHeight - scrollBox.clientHeight - scrollBox.scrollTop > 6); };
-          scrollBox.addEventListener("scroll", fade); requestAnimationFrame(fade); setTimeout(fade, 400); if (window.ResizeObserver) new ResizeObserver(fade).observe(scrollBox);
+          /* (no fade over rows any more: rows snap to the top edge instead, see .side-scroll in app.css) */
         })();
       }
       /* The main view's visible range — sidebar counts are the number
@@ -1410,7 +1419,8 @@
         var start = weekStartOf(new Date(mc.getFullYear(), mc.getMonth(), 1));
         var selDay = state.selected ? sod(state.selected) : sod(state.cursor);
         for (var w = 0; w < 6; w++) {
-          var row = el('<div class="mini-week"></div>');
+          var rowDays = []; for (var q = 0; q < 7; q++) rowDays.push(addDays(start, w * 7 + q));
+          var row = el('<div class="mini-week' + (state.view === "week" && rowDays.some(function (x) { return sameDay(x, selDay); }) ? " sel-week" : "") + '"></div>');
           for (var d = 0; d < 7; d++) {
             (function (date) {
               var inMonth = date.getMonth() === mc.getMonth();
@@ -1436,7 +1446,7 @@
         var chk = el('<button class="cal-check' + (cal.hidden ? " off" : "") + (isNearWhite(dotOf(cal)) ? " is-light" : "") + '" style="background:' + dotOf(cal) + ";border-color:" + dotOf(cal) + ";color:" + checkColorFor(cal.color) + '" title="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-label="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-pressed="' + (!cal.hidden) + '">' + icon("check", 13) + "</button>");
         chk.addEventListener("click", function () { animateCalendarToggle(cal); });
         row.appendChild(chk);
-        var name = el('<span class="cal-name' + (cal.hidden ? " off" : "") + '">' + esc(cal.name) + "</span>");
+        var name = el('<span class="cal-name' + (cal.hidden ? " off" : "") + '" title="' + esc(cal.name) + '">' + esc(cal.name) + "</span>");
         if (cal.sharedFrom) {
           var stack = el('<span class="cal-name-stack"></span>');
           stack.appendChild(name);

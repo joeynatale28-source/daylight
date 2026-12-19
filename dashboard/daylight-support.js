@@ -1218,6 +1218,7 @@
   pageBy = function () { if (state.section === "support") return; return basePageBy.apply(this, arguments); };
 
   function decorate() {
+    if (!window.DAYLIGHT_SHOW_PUBLIC_NAV) return;   /* sidebar entry hidden; the page and its route stay */
     var sb = document.getElementById("sidebar");
     if (!sb || sb.querySelector("[data-side-support]")) return;
     var anchor = sb.querySelector("[data-side-row]") || [].slice.call(sb.querySelectorAll(".side-row")).filter(function (b) { return b.getAttribute("title") === "Settings"; })[0];

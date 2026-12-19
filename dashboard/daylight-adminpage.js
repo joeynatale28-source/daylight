@@ -78,6 +78,7 @@
 
   /* ---------------------------------------------------------------- sidebar rows */
   function decorateSidebar() {
+    if (!window.DAYLIGHT_SHOW_PUBLIC_NAV) return;   /* sidebar entry hidden; the page and its route stay */
     var sb = document.getElementById("sidebar");
     if (!sb) return;
     var settings = [].slice.call(sb.querySelectorAll(".side-row")).filter(function (b) { return b.getAttribute("title") === "Settings"; })[0];
