@@ -1220,7 +1220,7 @@
   function decorate() {
     var sb = document.getElementById("sidebar");
     if (!sb || sb.querySelector("[data-side-support]")) return;
-    var anchor = sb.querySelector("[data-side-row]") || sb.querySelector(".side-bottom .profile-wrap");
+    var anchor = sb.querySelector("[data-side-row]") || [].slice.call(sb.querySelectorAll(".side-row")).filter(function (b) { return b.getAttribute("title") === "Settings"; })[0];
     if (!anchor) return;
     var b = make('<button class="side-row' + (state.section === "support" ? " active" : "") + '" title="Support Center" data-side-support>' + ico("buoy", 18) + '<span class="rail-hide">Support Center</span></button>');
     b.addEventListener("click", function () { ST.view = "home"; state.section = "support"; stopTimer(); renderAll(true, 1); if (typeof closeDrawer === "function") closeDrawer(); });

@@ -19,11 +19,11 @@ for(const theme of ['dark','light'])for(const [w,h] of sizes){
     const labels=[...sb.querySelectorAll('.side-label,.side-label-btn,[class*=label]')].map(n=>n.textContent.trim()).filter(Boolean);
     return {h:Math.round(r.height),scrollH:sb.scrollHeight,clientH:sb.clientHeight,scrolls:sb.scrollHeight>sb.clientHeight+1,
       accountBottom:pr?Math.round(pr.bottom):null,sidebarBottom:Math.round(r.bottom),vh:innerHeight,accountVisible:!!pr&&pr.bottom<=r.bottom+1&&pr.top>=r.top,
-      mini:false,mini2:!!document.querySelector('#miniWrap .mini-day'),calRowH:rowsEl,clippedNames:clipped,support:/Support/.test(sb.innerText),settings:/Settings/.test(sb.innerText),
+      mini:!!document.querySelector('#miniWrap,.mini-day,.mini-head'),calRowH:rowsEl,clippedNames:clipped,support:/Support/.test(sb.innerText),settings:/Settings/.test(sb.innerText),
       pageScroll:document.documentElement.scrollHeight>innerHeight+1,calendarFills:(()=>{const mw=document.querySelector('.month-wrap,#view,main');return mw?Math.round(mw.getBoundingClientRect().bottom):null})()};
   });
   rows.push({theme,w,h,...m});
-  const ok=m.mini2&&!m.support&&!m.pageScroll;   /* Google-style: mini calendar in the sidebar, Support/account moved to the top bar */   /* below 768px the account block must stay pinned even if the list scrolls */
+  const ok=m.accountVisible&&!m.mini&&m.support&&!m.pageScroll;   /* below 768px the account block must stay pinned even if the list scrolls */
   if(!ok)failed++;
   console.log((ok?'PASS ':'FAIL ')+theme+' '+w+'x'+h+' sidebar scrolls:'+m.scrolls+' ('+m.scrollH+'/'+m.clientH+') account visible:'+m.accountVisible+' support:'+m.support+' pageScroll:'+m.pageScroll+' clippedNames:'+m.clippedNames);
   await page.screenshot({path:path.join(out,`sidebar-${theme}-${w}x${h}.png`)});

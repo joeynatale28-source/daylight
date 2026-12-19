@@ -205,8 +205,6 @@ if(swim)return key("sports/swim");
 return findRule(t);
 }
 bannerKeyFor=function(ev,cal){
-/* Google-style compact popover: no illustration banner (the matching rules above are kept for later). */
-return null;
 ev=ev||{};
 if(ev.banner==="none")return null;
 if(ev.banner&&/^dl-banner-/.test(ev.banner))return ev.banner;

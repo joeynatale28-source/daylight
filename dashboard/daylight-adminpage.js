@@ -80,8 +80,7 @@
   function decorateSidebar() {
     var sb = document.getElementById("sidebar");
     if (!sb) return;
-    /* the rows sit just above the account block (Settings now lives in the account menu) */
-    var settings = sb.querySelector(".side-bottom .profile-wrap");
+    var settings = [].slice.call(sb.querySelectorAll(".side-row")).filter(function (b) { return b.getAttribute("title") === "Settings"; })[0];
     if (!settings || sb.querySelector("[data-side-row]")) return;
     function row(title, ic, fn, flag, active) {
       var b = el('<button class="side-row' + (active ? " active" : "") + '" title="' + title + '" data-side-row="' + flag + '">' + icon(ic, 18) + '<span class="rail-hide">' + title + "</span></button>");
