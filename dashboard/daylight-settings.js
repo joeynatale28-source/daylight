@@ -223,7 +223,7 @@
     settingsState.markDirty = markDirty;
 
     function closeOnEscape(event) {
-      if(event.key!=="Escape"||overlayRoot.lastElementChild!==bd)return;
+      if(event.key!=="Escape"||overlayRoot.lastElementChild!==bd||document.getElementById("settingsUnsavedBd"))return;
       /* an open dropdown / menu / date picker takes the first Escape; Settings closes on the next one */
       if ((typeof ddState !== "undefined" && ddState) || (typeof openMenuEl !== "undefined" && openMenuEl) || document.getElementById("datePop")) return;
       event.preventDefault(); event.stopPropagation();
@@ -260,13 +260,29 @@
       bar.classList.remove("is-nudge"); void bar.offsetWidth; bar.classList.add("is-nudge");
       clearTimeout(bar._nudge); bar._nudge = setTimeout(function () { bar.classList.remove("is-nudge"); }, 1300);
     }
+    function askUnsaved() {
+      if (document.getElementById("settingsUnsavedBd")) return;
+      var ub = el('<div class="backdrop" id="settingsUnsavedBd"><div class="dialog dl-std dl-confirm" role="alertdialog" aria-modal="true" aria-label="Unsaved changes">' +
+        '<div class="dialog-head"><span class="dialog-title">Unsaved changes</span></div>' +
+        '<div class="dialog-body"><p style="margin:0;font-size:14px;color:var(--muted);line-height:1.55">You have unsaved changes to your settings. Save them, discard them, or keep editing.</p></div>' +
+        '<div class="dialog-foot"><button class="btn-ghost" data-keep>Keep editing</button><button class="btn-ghost" data-discard-all>Discard</button><button class="btn-primary" style="margin-left:0" data-save-all>Save</button></div></div></div>');
+      overlayRoot.appendChild(ub);
+      function gone() { document.removeEventListener("keydown", onKey, true); ub.remove(); }
+      function onKey(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); gone(); } }
+      document.addEventListener("keydown", onKey, true);
+      ub.querySelector("[data-keep]").addEventListener("click", gone);
+      ub.querySelector("[data-discard-all]").addEventListener("click", function () { gone(); finish(false); });
+      ub.querySelector("[data-save-all]").addEventListener("click", function () { gone(); var sv = bar.querySelector("[data-save]"); if (sv) sv.click(); });
+      ub.addEventListener("mousedown", function (e) { if (e.target === ub) gone(); });
+      var first = ub.querySelector("[data-save-all]"); if (first) first.focus();
+    }
     function close() {
       var focused = document.activeElement;
       if (focused && dlg.contains(focused) && focused.tagName === "INPUT") focused.blur();
       markDirty();
       /* Unsaved changes: the pill (Save / Discard) is the ONLY gate. Closing from the X, the backdrop or Esc simply does
          nothing while it is showing: no second popup, no animation. */
-      if (isDirty()) { nudgePill(); return; }   /* the bar is the only way to resolve unsaved changes */
+      if (isDirty()) { askUnsaved(); return; }   /* X / Esc / backdrop never dead-end: they raise the Save / Discard / Keep editing dialog */
       finish(false);
     }
     var SECS = [

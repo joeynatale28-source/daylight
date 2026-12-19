@@ -510,8 +510,29 @@
          full-saturation colour. */
       /* An event is always drawn in its calendar's color. (The event dialog used to default new events to a
          "graphite" accent with no control to change it, which drew them gray; that value is now ignored.) */
-      function tintOf(cal,ev) { var p = daylightPalette(cal.color); return effectiveTheme() === "light" ? p.light : p.dark; }
-      function tintTextOf(cal,ev) { var p = daylightPalette(cal.color); return effectiveTheme() === "light" ? p.lightText : p.darkText; }
+      /* Google Calendar chips: the calendar's own saturated colour with white (or, on light colours, near-black) text. A white calendar (Birthdays) is drawn as a pale chip with an outline so it never vanishes. Stored colours are untouched. */
+      function hexLum(h) { var m = /^#?([0-9a-f]{6})$/i.exec(h || ""); if (!m) return 0.3; var n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
+      function relLum(rgb) { var c = rgb.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+      function hexRgb(h) { var n = parseInt(String(h).replace("#", ""), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+      function contrastOf(l1, l2) { var a = Math.max(l1, l2), b = Math.min(l1, l2); return (a + 0.05) / (b + 0.05); }
+      function isPaleColor(cal) { return hexLum(dotOf(cal)) > 0.9; }
+      /* chip background + text that always reach WCAG AA (4.5:1): white text if it can, else near-black text, else the colour is deepened a step */
+      var chipColorCache = {};
+      function chipColors(cal) {
+        var d = dotOf(cal), light = effectiveTheme() === "light", key = d + light;
+        if (chipColorCache[key]) return chipColorCache[key];
+        var out;
+        if (hexLum(d) > 0.9) out = { bg: light ? "#f1f3f4" : "#3c4043", fg: light ? "#3c4043" : "#e8eaed" };
+        else {
+          var rgb = hexRgb(d), L = relLum(rgb), white = contrastOf(1, L), dark = contrastOf(relLum([32, 33, 36]), L);
+          if (white >= 4.5) out = { bg: d, fg: "#ffffff" };
+          else if (dark >= 4.5 && dark >= white) out = { bg: d, fg: "#202124" };
+          else { var k = 1; while (k > 0.3 && contrastOf(1, relLum(rgb.map(function (v) { return Math.round(v * k); }))) < 4.5) k -= 0.04; out = { bg: "rgb(" + rgb.map(function (v) { return Math.round(v * k); }).join(",") + ")", fg: "#ffffff" }; }
+        }
+        return (chipColorCache[key] = out);
+      }
+      function tintOf(cal,ev) { return chipColors(cal).bg; }
+      function tintTextOf(cal,ev) { return chipColors(cal).fg; }
       function daylightPalette(key) {
         if (PALETTE[key]) return PALETTE[key];
         if (typeof key==="string" && /^#[0-9a-f]{6}$/i.test(key)) {
@@ -529,7 +550,7 @@
         });
         return match ? COLOR_NAMES[match] : key;
       }
-      function ribbonOf(cal,ev) { return "inset 4px 0 0 " + dotOf(cal); }
+      function ribbonOf(cal,ev) { return isPaleColor(cal) ? "inset 0 0 0 1px " + (effectiveTheme() === "light" ? "#b6bac0" : "#80868b") : "none"; }
 
       /* Occurrences of an event overlapping [rs, re) — expands repeats. */
       function occurrenceStamp(value) {
@@ -998,9 +1019,17 @@
       /* ================= Sidebar ================= */
       var sidebarEl = document.getElementById("sidebar");
       var drawerBackdropEl = null;
+      /* Hamburger: hides / shows the sidebar completely (remembered); on phones it opens the drawer. */
+      function isSidebarHidden() { return document.body.classList.contains("sb-hidden"); }
+      function applySidebarHidden(h) { document.body.classList.toggle("sb-hidden", !!h); var b = document.getElementById("sbToggle"); if (b) b.setAttribute("aria-expanded", String(!h)); }
+      function toggleSidebar() {
+        if (window.innerWidth < 640) { if (isDrawerOpen()) closeDrawer(); else openDrawer(); return; }
+        var h = !isSidebarHidden(); applySidebarHidden(h);
+        try { localStorage.setItem("daylight-sb-hidden", h ? "1" : "0"); } catch (e) {}
+      }
+      (function () { var h = null; try { h = localStorage.getItem("daylight-sb-hidden"); } catch (e) {} applySidebarHidden(h === null ? window.innerWidth < 900 : h === "1"); document.body.classList.add("gcal"); var a = document.getElementById("app"), hb = document.getElementById("headerBand"); if (a && hb && hb.parentNode !== a) a.insertBefore(hb, a.firstChild); })();
       function openDrawer() {
         if (window.innerWidth >= 640) return;
-        if (state.sidebarRail) { state.sidebarRail = false; renderSidebar(); renderHeader(); }
         sidebarEl.classList.add("drawer-open");
         if (!drawerBackdropEl) {
           drawerBackdropEl = el('<div id="drawerBackdrop"></div>');
@@ -1021,33 +1050,47 @@
         var u = window.daylightCloud && window.daylightCloud.user;
         return (u && u.email) || "Your calendar";
       }
-      function renderSidebar() {
-        sidebarEl.classList.toggle("rail", state.sidebarRail);
-        sidebarEl.innerHTML = "";
-        var brand = el(
-          '<div class="brand-row">' +
-            '<button type="button" class="brand-home" aria-label="Daylight home" title="Daylight home">' +
-              '<span class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="38" height="38"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="38" height="38"></span>' +
-              '<span class="rail-hide brand-text"><span class="brand-name">Daylight</span><span class="brand-sub">' + esc(brandSubtitle()) + '</span></span>' +
-            '</button>' +
-            (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
-          "</div>"
-        );
-        /* the logo is "home": it returns the main area to the calendar from Tasks, Admin or any swapped-in view, and on the calendar it jumps to today. It is navigation, not a
-           reload: the date, view and calendar state stay as they are and nothing is re-fetched. On the calendar already, it does nothing. */
-        brand.querySelector(".brand-home").addEventListener("click", function () {
-          closeMenu(); closePopover();
-          closeDrawer();
-          if (state.section !== "calendar") { state.section = "calendar"; renderAll(true, 1); }
-          else { /* already on the calendar: home means today, in the view you are using */
-            state.cursor = sod(TODAY); state.selected = sod(TODAY); renderAll(false);
+      /* Mini month (Google Calendar): its own browsing month, follows the main view when that moves, click a day to jump there; today is the blue disc, the selected day or visible week is tinted. */
+      function renderMiniCal() {
+        var wrap = el('<div id="miniWrap"></div>');
+        var mainMonth = state.cursor.getFullYear() * 12 + state.cursor.getMonth();
+        if (!state.miniCursor || state._miniFollow !== mainMonth) { state._miniFollow = mainMonth; state.miniCursor = dt(state.cursor.getFullYear(), state.cursor.getMonth(), 1); }
+        var mc = state.miniCursor;
+        var head = el('<div class="mini-head"><span class="mini-title">' + MONTHS[mc.getMonth()] + " " + mc.getFullYear() + '</span><span class="mini-navs"><button class="mini-nav" title="Previous month" aria-label="Previous month">' + icon("chevL", 16) + '</button><button class="mini-nav" title="Next month" aria-label="Next month">' + icon("chevR", 16) + "</button></span></div>");
+        var navs = head.querySelectorAll(".mini-nav");
+        navs[0].addEventListener("click", function () { state.miniCursor = addMonths(state.miniCursor, -1); renderSidebar(); });
+        navs[1].addEventListener("click", function () { state.miniCursor = addMonths(state.miniCursor, 1); renderSidebar(); });
+        wrap.appendChild(head);
+        var wdLabels = ["S", "M", "T", "W", "T", "F", "S"];
+        wrap.appendChild(el('<div class="mini-weekdays">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return "<span>" + wdLabels[(state.weekStart + i) % 7] + "</span>"; }).join("") + "</div>"));
+        var grid = el('<div id="miniGrid"></div>');
+        var start = weekStartOf(new Date(mc.getFullYear(), mc.getMonth(), 1));
+        var wkDays = state.view === "week" ? weekDays(state.cursor) : null, wkFirst = wkDays && sod(wkDays[0]), wkLast = wkDays && sod(wkDays[wkDays.length - 1]);
+        for (var w = 0; w < 6; w++) {
+          var row = el('<div class="mini-week"></div>');
+          for (var d = 0; d < 7; d++) {
+            (function (date) {
+              var inMonth = date.getMonth() === mc.getMonth();
+              var inWeek = wkDays && date >= wkFirst && date <= wkLast;
+              var b = el('<button class="mini-day' + (inMonth ? "" : " dim") + (sameDay(date, TODAY) ? " today" : "") + (sameDay(date, state.selected) && state.view !== "week" ? " sel" : "") + (inWeek ? " in-week" : "") + '" aria-label="' + esc(fmtDateLong(date)) + '"><span class="num">' + date.getDate() + "</span></button>");
+              b.addEventListener("click", function () {
+                state.section = "calendar";
+                state.selected = sod(date); state.cursor = sod(date);
+                renderAll(false);
+                closeDrawer();
+              });
+              row.appendChild(b);
+            })(addDays(start, w * 7 + d));
           }
-        });
-        var collapseButton=brand.querySelector("#collapseBtn");
-        if(collapseButton)collapseButton.addEventListener("click", function () {
-          state.sidebarRail = true; renderSidebar();
-        });
-        sidebarEl.appendChild(brand);
+          grid.appendChild(row);
+        }
+        wrap.appendChild(grid);
+        return wrap;
+      }
+      function renderSidebar() {
+        state.sidebarRail = false;   /* Google Calendar behaviour: the sidebar is shown or fully hidden (hamburger), never a thin rail */
+        sidebarEl.classList.remove("rail");
+        sidebarEl.innerHTML = "";
         /* Create — Google's dark-grey pill. The main segment opens the
            event form; the caret segment offers Event / Task. */
         var createMenuItems = function () {
@@ -1070,16 +1113,8 @@
           createPill.querySelector(".create-main").addEventListener("click", function () { openMenu(createPill, createMenuItems(), { className: "dl-create-menu" }); });
           sidebarEl.appendChild(createPill);
         }
-        /* App-section nav: Calendar and Tasks swap the MAIN AREA
-           only — the sidebar itself never changes. The current
-           section's row carries the selected fill. */
-        var nav = el('<div class="side-nav"></div>');
-        var calNav = el('<button class="side-row' + (state.section === "calendar" ? " active" : "") + '" title="Calendar" aria-current="' + (state.section === "calendar") + '">' + icon("calendar", 18) + '<span class="rail-hide">Calendar</span></button>');
-        calNav.addEventListener("click", function () { showCalendar(); });
-        var taskNav = el('<button class="side-row' + (state.section === "tasks" ? " active" : "") + '" title="Tasks" aria-current="' + (state.section === "tasks") + '">' + icon("checkSq", 18) + '<span class="rail-hide">Tasks</span>' + (state.tasks.filter(function (t) { return !t.done; }).length ? '<span class="rail-hide" style="margin-left:auto;font-size:12px;font-weight:600;color:var(--muted)">' + state.tasks.filter(function (t) { return !t.done; }).length + "</span>" : "") + "</button>");
-        taskNav.addEventListener("click", function () { showTasks(); });
-        nav.appendChild(calNav); nav.appendChild(taskNav);
-        sidebarEl.appendChild(nav);
+        /* the mini month sits right under Create, like Google Calendar */
+        sidebarEl.appendChild(renderMiniCal());
         /* Two calendar sections. "My calendars" holds owned calendars;
            "Subscriptions" holds subscribed calendars, including US Holidays. */
         /* skeleton only while the account is still loading AND the placeholder identity is in place (real data, however it arrived, is never hidden) */
@@ -1121,7 +1156,7 @@
           }
         }
         if (true) {
-          var subLabel = el('<div class="side-label rail-hide"><span>Subscriptions</span></div>');
+          var subLabel = el('<div class="side-label rail-hide"><span>Other calendars</span></div>');
           var subActions = el('<span class="side-label-actions"></span>');
           var addSubscription = el('<button class="side-label-btn add" title="Add to Subscriptions" aria-label="Add to Subscriptions">' + icon("plus",16) + '</button>');
           addSubscription.addEventListener("click",function(){closeDrawer();if(window.daylightAddToSubscriptions)window.daylightAddToSubscriptions();});
@@ -1139,15 +1174,6 @@
         }
         /* the bottom cluster (Support section + account block) moves as one: leftover space sits ABOVE it, the profile stays pinned */
         sidebarEl.appendChild(el('<div class="side-spacer"></div>'));
-        if (!state.sidebarRail) sidebarEl.appendChild(el('<div class="side-label rail-hide"><span>Support</span></div>'));
-        var help = el('<button class="side-row" title="Help center">' + icon("lifebuoy", 18) + '<span class="rail-hide">Help center</span></button>');
-        help.addEventListener("click", function () { closeDrawer(); openHelp(); });
-        sidebarEl.appendChild(help);
-        if(state.sidebarRail){
-          var expand=el('<button class="side-row sidebar-expand" title="Expand sidebar" aria-label="Expand sidebar">'+icon("expand",18)+'<span class="rail-hide">Expand sidebar</span></button>');
-          expand.addEventListener("click",function(){state.sidebarRail=false;renderSidebar()});
-          sidebarEl.appendChild(expand);
-        }
         /* Settings has one home in the sidebar: the account menu on the profile row below (and the gear in the header). */
         var profileInitials = state.profileName.trim().split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase(); }).slice(0, 2).join("") || "?";
         var pw = el(
@@ -1371,7 +1397,7 @@
       function calRow(cal) {
         var row = el('<div class="cal-row"></div>');
         if (!state.sidebarRail) row.appendChild(calGrip(cal, row));
-        var chk = el('<button class="cal-check' + (cal.hidden ? " off" : "") + '" style="background:' + dotOf(cal) + ";border-color:" + dotOf(cal) + ";color:" + checkColorFor(cal.color) + '" title="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-label="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-pressed="' + (!cal.hidden) + '">' + icon("check", 13) + "</button>");
+        var chk = el('<button class="cal-check' + (cal.hidden ? " off" : "") + (isPaleColor(cal) ? " pale" : "") + '" style="background:' + dotOf(cal) + ";border-color:" + dotOf(cal) + ";color:" + (isPaleColor(cal) ? "#5f6368" : checkColorFor(cal.color)) + '" title="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-label="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-pressed="' + (!cal.hidden) + '">' + icon("check", 13) + "</button>");
         chk.addEventListener("click", function () { animateCalendarToggle(cal); });
         row.appendChild(chk);
         var name = el('<span class="cal-name' + (cal.hidden ? " off" : "") + '" title="' + esc(cal.name) + '">' + esc(cal.name) + "</span>");
@@ -1511,78 +1537,72 @@
            the band itself keeps the same compact height. */
         var hdr = document.getElementById("headerBand");
         hdr.innerHTML = "";
-        var ham = el('<button class="icon-btn hamburger-btn" title="Open sidebar" aria-label="Open sidebar">' + icon("menu", 21) + "</button>");
-        ham.addEventListener("click", function () { openDrawer(); });
+        /* One top bar for every section, like Google Calendar: hamburger, logo, title + arrows, Today, view switcher, then search / tasks / notifications / settings / account. */
+        var ham = el('<button class="icon-btn hamburger-btn" id="sbToggle" title="Main menu" aria-label="Main menu" aria-expanded="' + (!isSidebarHidden()) + '">' + icon("menu", 21) + "</button>");
+        ham.addEventListener("click", function () { toggleSidebar(); });
         hdr.appendChild(ham);
-        if (state.section === "calendar") {
-          var isDay = state.view === "day";
-          var isWeek = state.view === "week", isAgenda = state.view === "agenda";
-          var label = isDay ? fmtDateLong(state.cursor) : isWeek ? rangeLabel(weekDays(state.cursor)) : isAgenda ? agendaLabel(sod(state.cursor), addDays(sod(state.cursor), 20)) : MONTHS[state.cursor.getMonth()] + " " + state.cursor.getFullYear();
-          var unit = isDay ? "day" : isWeek ? "week" : isAgenda ? "period" : "month";
-          var prevName = "Previous " + unit;
-          var nextName = "Next " + unit;
-          var tb = el('<div class="cal-toolbar">' +
-            (isDay ? "" : '<button class="icon-btn" id="tbPrev" title="' + prevName + '" aria-label="' + prevName + '">' + icon("chevL", 17) + "</button>") +
-            '<span class="month-title' + (isDay ? " is-day" : (isAgenda ? " is-range" : "")) + '" id="tbMonth">' + esc(label) + "</span>" +
-            (isDay ? "" : '<button class="icon-btn" id="tbNext" title="' + nextName + '" aria-label="' + nextName + '">' + icon("chevR", 17) + "</button>") +
-            '<button class="icon-btn today-btn" id="tbToday" title="Back to today" aria-label="Back to today">' + icon("calendarDot", 19) + '<span class="today-label">Today</span></button>' +
-          "</div>");
-          /* the arrows move by the unit the header names: a day, a week, the agenda's three-week period, or a month */
-          function pageHeader(dir) { if (state.view === "day") pageDay(dir); else if (state.view === "week" || state.view === "agenda") pageBy(dir, true); else pageMonth(dir); }
-          if (!isDay) {
-            tb.querySelector("#tbPrev").addEventListener("click", function () { pageHeader(-1); });
-            tb.querySelector("#tbNext").addEventListener("click", function () { pageHeader(1); });
-          } else {
-            /* Day view: the day arrows live at the right end of the header; the left spot is a real Back */
-            var dayArrows = el('<div class="dl-day-arrows"><button class="icon-btn" id="tbPrev" title="' + prevName + '" aria-label="' + prevName + '">' + icon("chevL", 17) + '</button><button class="icon-btn" id="tbNext" title="' + nextName + '" aria-label="' + nextName + '">' + icon("chevR", 17) + "</button></div>");
-            dayArrows.querySelector("#tbPrev").addEventListener("click", function () { pageHeader(-1); });
-            dayArrows.querySelector("#tbNext").addEventListener("click", function () { pageHeader(1); });
-          }
-          tb.querySelector("#tbToday").addEventListener("click", function () { goTodayMonth(); });
-          hdr.appendChild(tb);
-          /* Month / Week / Day / Agenda: always one click away, with the current view marked */
-          var sw = el('<div class="view-switch" role="tablist" aria-label="Calendar view">' + ["month", "week", "day", "agenda"].map(function (v) {
-            return '<button type="button" role="tab" class="view-opt' + (state.view === v ? " active" : "") + '" data-view="' + v + '" aria-selected="' + (state.view === v) + '" title="' + VIEW_NAMES[v] + " (" + VIEW_NAMES[v].charAt(0) + ')">' + VIEW_NAMES[v] + "</button>";
-          }).join("") + "</div>");
-          [].forEach.call(sw.querySelectorAll(".view-opt"), function (b) { b.addEventListener("click", function () { setView(b.getAttribute("data-view")); }); });
-          hdr.appendChild(sw);
+        var brandBtn = el('<button type="button" class="brand-home hdr-brand" aria-label="Daylight home" title="Daylight home"><span class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="30" height="30"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="30" height="30"></span><span class="brand-name">Daylight</span></button>');
+        brandBtn.addEventListener("click", function () {
+          closeMenu(); closePopover(); closeDrawer();
+          if (state.section !== "calendar") { state.section = "calendar"; renderAll(true, 1); }
+          else { state.cursor = sod(TODAY); state.selected = sod(TODAY); renderAll(false); }
+        });
+        hdr.appendChild(brandBtn);
+        var inCal = state.section === "calendar";
+        var isDay = state.view === "day", isWeek = state.view === "week", isAgenda = state.view === "agenda";
+        var label = !inCal ? (state.section === "tasks" ? "Tasks" : state.section === "support" ? "Support" : state.section === "admin" ? "Admin" : "Daylight")
+          : isDay ? fmtDateLong(state.cursor) : isWeek ? rangeLabel(weekDays(state.cursor)) : isAgenda ? agendaLabel(sod(state.cursor), addDays(sod(state.cursor), 20)) : MONTHS[state.cursor.getMonth()] + " " + state.cursor.getFullYear();
+        var unit = isDay ? "day" : isWeek ? "week" : isAgenda ? "period" : "month";
+        var tb = el('<div class="cal-toolbar">' +
+          '<span class="month-title' + (isDay ? " is-day" : (isAgenda ? " is-range" : "")) + '" id="tbMonth">' + esc(label) + "</span>" +
+          (inCal ? '<button class="icon-btn" id="tbPrev" title="Previous ' + unit + '" aria-label="Previous ' + unit + '">' + icon("chevL", 17) + '</button><button class="icon-btn" id="tbNext" title="Next ' + unit + '" aria-label="Next ' + unit + '">' + icon("chevR", 17) + "</button>" : "") +
+          '<button class="icon-btn today-btn" id="tbToday" title="Back to today" aria-label="Back to today"><span class="today-label">Today</span></button>' +
+        "</div>");
+        function pageHeader(dir) { if (state.view === "day") pageDay(dir); else if (state.view === "week" || state.view === "agenda") pageBy(dir, true); else pageMonth(dir); }
+        if (inCal) {
+          tb.querySelector("#tbPrev").addEventListener("click", function () { pageHeader(-1); });
+          tb.querySelector("#tbNext").addEventListener("click", function () { pageHeader(1); });
         }
-        if (state.view === "day" && state.section === "calendar") {
-          var back = el('<button class="back-btn" id="tbBack" title="Back" aria-label="Back">' + icon("arrowL", 15) + "Back</button>");
-          back.addEventListener("click", function () {
-            /* returns to the view he came from (Month when there is none), with that view's date kept */
-            var pv = state.prevView || "month"; state.prevView = null; state.view = pv;
-            if (state.prevCursor) { state.cursor = sod(state.prevCursor); state.prevCursor = null; }
-            renderAll(true, -1);
-          });
-          var toolbarEl = hdr.querySelector(".cal-toolbar");
-          if (toolbarEl) hdr.insertBefore(back, toolbarEl); else hdr.appendChild(back);
-        }
-        var right = el('<div class="head-right' + (state.view === "day" && state.section === "calendar" ? " is-day" : "") + '"></div>');
-        /* Quiet icon buttons: search (full-screen command palette), notifications and Settings. */
+        tb.querySelector("#tbToday").addEventListener("click", function () { if (!inCal) { state.section = "calendar"; } goTodayMonth(); });
+        hdr.appendChild(tb);
+        /* Month / Week / Day / Agenda: always one click away, with the current view marked (none is marked outside the calendar) */
+        var sw = el('<div class="view-switch" role="tablist" aria-label="Calendar view">' + ["month", "week", "day", "agenda"].map(function (v) {
+          var on = inCal && state.view === v;
+          return '<button type="button" role="tab" class="view-opt' + (on ? " active" : "") + '" data-view="' + v + '" aria-selected="' + on + '" title="' + VIEW_NAMES[v] + " (" + VIEW_NAMES[v].charAt(0).toLowerCase() + ')">' + VIEW_NAMES[v] + "</button>";
+        }).join("") + "</div>");
+        [].forEach.call(sw.querySelectorAll(".view-opt"), function (b) { b.addEventListener("click", function () { setView(b.getAttribute("data-view")); }); });
+        hdr.appendChild(sw);
+        var right = el('<div class="head-right"></div>');
         var searchBtn = el('<button class="icon-btn" title="Search (Ctrl+K)" aria-label="Search">' + icon("search", 19) + "</button>");
         searchBtn.addEventListener("click", function () { openSearch(); });
+        var tasksBtn = el('<button class="icon-btn hdr-tasks' + (state.section === "tasks" ? " is-on" : "") + '" title="Tasks" aria-label="Tasks" aria-pressed="' + (state.section === "tasks") + '">' + icon("checkSq", 19) + "</button>");
+        tasksBtn.addEventListener("click", function () { if (state.section === "tasks") showCalendar(); else showTasks(); });
         var gearBtn = el('<button class="icon-btn" title="Settings" aria-label="Settings">' + icon("settings", 19) + "</button>");
         gearBtn.addEventListener("click", function () { openSettings("general"); });
-        var helpBtn = el('<button class="icon-btn" title="Help center" aria-label="Help center">' + icon("help", 19) + "</button>");
-        helpBtn.addEventListener("click", function () { openHelp(); });
-        /* The notifications button next to Search: its panel lists what the owner has sent to everyone
-           (daylight-notifications.js) and shows the empty state when there is nothing. */
         var notifBtn = el('<button class="icon-btn dl-notif-btn" title="Notifications" aria-label="Notifications" aria-haspopup="dialog" aria-expanded="false">' + icon("bell", 19) + "</button>");
         notifBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleNotifPanel(notifBtn); });
         if (window.daylightNotifications) window.daylightNotifications.decorate(notifBtn);
-        /* the sync label (its width changes) stays leftmost so everything to its right never shifts */
         if (window.daylightSyncIndicator) right.appendChild(window.daylightSyncIndicator());
-        if (typeof dayArrows !== "undefined" && dayArrows && state.view === "day") right.appendChild(dayArrows);
-        /* Month and Day views: a quiet overflow (⋯) menu, currently holding Print month */
-        if (state.section === "calendar" && (state.view === "month" || state.view === "day")) {
-          var moreBtn = el('<button class="icon-btn" title="More" aria-label="More" aria-haspopup="menu">' + icon("dotsH", 19) + "</button>");
-          moreBtn.addEventListener("click", function () {
-            openMenu(moreBtn, [{ icon: "printer", label: "Print month", fn: function () { if (window.daylightPrintMonth) window.daylightPrintMonth(); } }], { align: "right" });
-          });
-          right.appendChild(moreBtn);
-        }
-        right.appendChild(searchBtn); right.appendChild(notifBtn); right.appendChild(gearBtn);   /* (the header Help button is not rendered: it was always removed right after paint, which made the controls jump) */
+        right.appendChild(searchBtn); right.appendChild(tasksBtn); right.appendChild(notifBtn); right.appendChild(gearBtn);
+        /* account menu: everything that used to sit at the bottom of the sidebar */
+        var initials = String(state.profileName || "").trim().split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase(); }).slice(0, 2).join("") || "?";
+        var avBtn = el('<button class="hdr-avatar" title="Account" aria-label="Account" aria-haspopup="menu"><span class="avatar">' + (state.avatarUrl ? '<img src="' + esc(state.avatarUrl) + '" alt="">' : esc(initials)) + "</span></button>");
+        avBtn.addEventListener("click", function () {
+          if (openMenuEl && openMenuEl.classList.contains("dl-account-menu")) { closeMenu(); return; }
+          var hidden = function (sel) { var n = sidebarEl.querySelector(sel); return n; };
+          var items = [{ label2: (state.profileName && state.profileName !== "Account" ? state.profileName : ((window.daylightCloud && window.daylightCloud.user && window.daylightCloud.user.email) || "Account")) }];
+          if (state.section === "calendar" && (state.view === "month" || state.view === "day")) items.push({ icon: "printer", label: "Print month", fn: function () { if (window.daylightPrintMonth) window.daylightPrintMonth(); } });
+          items.push({ icon: "checkSq", label: "Tasks", fn: function () { showTasks(); } });
+          if (hidden("[data-side-support]")) items.push({ icon: "lifebuoy", label: "Support Center", fn: function () { var n = hidden("[data-side-support]"); if (n) n.click(); } });
+          if (hidden('[data-side-row="admin"]')) items.push({ icon: "shield", label: "Admin", fn: function () { var n = hidden('[data-side-row="admin"]'); if (n) n.click(); } });
+          items.push({ icon: "book", label: "Documentation", fn: function () { window.open("https://joeynatale.mintlify.site", "_blank", "noopener"); } });
+          items.push({ icon: "help", label: "Help center", fn: function () { openHelp(); } });
+          items.push({ sep: true });
+          items.push({ id: "settings", icon: "settings", label: "Settings", fn: function () { openSettings("profile"); } });
+          items.push({ id: "logout", icon: "logout", label: "Log out", danger: true, fn: function () { logOut(); } });
+          openMenu(avBtn, items, { align: "right", className: "dl-account-menu" });
+        });
+        right.appendChild(avBtn);
         hdr.appendChild(right);
       }
       var notifPanelEl = null, notifPanelAnchor = null;
@@ -1716,6 +1736,7 @@
       function renderAll(animate, dir) {
         document.body.classList.toggle("dl-reduce-motion",!!state.reduceMotion);
         refreshToday();
+        document.body.setAttribute("data-section", state.section);
         renderHeader(); renderSidebar(); renderView(animate, dir);
       }
 
@@ -1764,7 +1785,7 @@
         if (state.section === "tasks") node = renderTasks();
         else if (state.view === "month") node = renderMonth();
         else if (state.view === "week") node = renderTimeGrid(weekDays(state.cursor));
-        else if (state.view === "day") node = renderDayLayout(sod(state.cursor));
+        else if (state.view === "day") node = renderTimeGrid([sod(state.cursor)]);
         else node = renderAgenda();
         viewWrap.appendChild(node);
         if (animate && !state.reduceMotion && !reduceMotionMQ.matches) {
@@ -2235,39 +2256,6 @@
       }
 
       /* Day view: the hour grid beside a rail that summarises the day (date, number of events, what is next, tasks due). */
-      function renderDayLayout(date) {
-        var lay = el('<div class="day-layout"></div>');
-        lay.appendChild(renderTimeGrid([date]));
-        var occs = occsInRange(date, addDays(date, 1)).filter(function (o) { return coversDay(o, date); });
-        occs.sort(function (a, b) { return (a.ev.allDay ? 0 : 1) - (b.ev.allDay ? 0 : 1) || a.start - b.start; });
-        var tasks = state.tasks.filter(function (t) { return t.due && sameDay(t.due, date) && !t.done; });
-        var now = new Date(), isToday = sameDay(date, TODAY);
-        var rel = fmtRelativeDay(date);
-        var dayTag = "";
-        occs.some(function (o) { var m = /\bDay\s+\d+\b/i.exec(o.ev.title); if (m) { dayTag = m[0]; return true; } return false; });
-        var timed = occs.filter(function (o) { return !o.ev.allDay && !isMultiDay(o); });
-        var next = null, nextLabel = "First up";
-        if (isToday) {
-          next = timed.filter(function (o) { return o.end > now; })[0] || null;
-          if (next) nextLabel = next.start <= now ? "Happening now" : "Up next";
-        } else next = timed[0] || null;
-        var rail = el('<aside class="day-rail" aria-label="Day summary"></aside>');
-        rail.appendChild(el('<div class="dr-date"><span class="dr-dow">' + DOWS[date.getDay()] + '</span><span class="dr-day">' + MONTHS_S[date.getMonth()] + " " + date.getDate() + '</span><span class="dr-rel">' + esc(rel || String(date.getFullYear())) + (dayTag ? ' · <b>' + esc(dayTag) + "</b>" : "") + "</span></div>"));
-        rail.appendChild(el('<div class="dr-stats"><div><b>' + occs.length + "</b><span>" + (occs.length === 1 ? "event" : "events") + "</span></div><div><b>" + tasks.length + "</b><span>" + (tasks.length === 1 ? "task due" : "tasks due") + "</span></div></div>"));
-        if (next) {
-          var nb = el('<button type="button" class="dr-card"><span class="dr-card-label">' + nextLabel + '</span><span class="dr-card-title">' + esc(next.ev.title) + '</span><span class="dr-card-meta">' + fmtTimeRange(next.start, next.end) + (next.ev.loc ? " · " + esc(shortVenue(next.ev.loc)) : "") + "</span></button>");
-          nb.addEventListener("click", function (e) { e.stopPropagation(); openPopover(next, nb); });
-          rail.appendChild(nb);
-        } else rail.appendChild(el('<div class="dr-empty">' + (occs.length ? "Nothing else timed today." : "Nothing scheduled. A free day.") + "</div>"));
-        if (tasks.length) {
-          var tl = el('<div class="dr-tasks"><div class="dr-h">Tasks due</div></div>');
-          tasks.slice(0, 6).forEach(function (t) { tl.appendChild(el('<div class="dr-task">' + icon("checkSq", 14) + "<span>" + esc(t.title) + "</span></div>")); });
-          if (tasks.length > 6) tl.appendChild(el('<div class="dr-more">+' + (tasks.length - 6) + " more</div>"));
-          rail.appendChild(tl);
-        }
-        lay.appendChild(rail);
-        return lay;
-      }
       /* "Dec 19 – Jan 8" (the year only when the period leaves the year it starts in): short enough to never be cut off in the header */
       function agendaLabel(a, b) {
         var sm = MONTHS_S[a.getMonth()], em = MONTHS_S[b.getMonth()];
@@ -2278,10 +2266,8 @@
       /* Today, Tomorrow, then the weekday name for the rest of the week, then the date */
       function agendaDayName(date) {
         var diff = Math.round((sod(date) - sod(TODAY)) / DAY_MS);
-        if (diff === 0) return ["Today", DOWS[date.getDay()] + ", " + MONTHS_S[date.getMonth()] + " " + date.getDate()];
-        if (diff === 1) return ["Tomorrow", DOWS[date.getDay()] + ", " + MONTHS_S[date.getMonth()] + " " + date.getDate()];
-        if (diff > 1 && diff < 7) return [DOWS[date.getDay()], MONTHS_S[date.getMonth()] + " " + date.getDate()];
-        return [MONTHS_S[date.getMonth()] + " " + date.getDate(), DOWS[date.getDay()] + (date.getFullYear() !== TODAY.getFullYear() ? ", " + date.getFullYear() : "")];
+        var txt = DOWS[date.getDay()].slice(0, 3) + ", " + MONTHS_S[date.getMonth()] + " " + date.getDate() + (date.getFullYear() !== TODAY.getFullYear() ? ", " + date.getFullYear() : "");
+        return [txt, diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : ""];
       }
       function renderAgenda() {
         var start = sod(state.cursor), end = addDays(start, 21);
@@ -2299,8 +2285,6 @@
         if (TODAY >= start && TODAY < end && !byDay[todayKey]) byDay[todayKey] = [];
         var scroll = el('<div class="agenda-scroll"></div>');
         var inner = el('<div class="agenda-inner"></div>');
-        var agSelect = window.daylightSelect && daylightSelect.entry("agenda", function () { renderView(false); });
-        if (agSelect) inner.appendChild(agSelect);
         var keys = Object.keys(byDay).sort(function (a, b) { return a - b; });
         if (!keys.length) {
           inner.appendChild(buildEmptyState({
@@ -2314,7 +2298,7 @@
         keys.forEach(function (k) {
           var date = new Date(+k);
           var nm = agendaDayName(date);
-          var head = el('<div class="agenda-day-head' + (sameDay(date, TODAY) ? " is-today" : "") + '"><span class="ad-name">' + esc(nm[0]) + '</span><span class="ad-date">' + esc(nm[1]) + "</span></div>");
+          var head = el('<div class="agenda-day-head' + (sameDay(date, TODAY) ? " is-today" : "") + '"><span class="ad-name">' + esc(nm[0]) + '</span>' + (nm[1] ? '<span class="ad-date">' + esc(nm[1]) + "</span>" : "") + "</div>");
           inner.appendChild(head);
           if (!byDay[k].length) {
             inner.appendChild(el('<div class="agenda-free">Nothing scheduled \u2014 free day</div>'));
@@ -2334,7 +2318,6 @@
               timeHtml + "</button>");
             card.title = evTip(o);
             card.addEventListener("click", function (e) { openPopover(o, card); e.stopPropagation(); });
-            if (window.daylightSelect) daylightSelect.decorate(card, o.ev, "agenda");
             inner.appendChild(card);
           });
         });
@@ -2346,8 +2329,6 @@
         scroll.appendChild(inner);
         var w = el('<div style="display:flex;flex-direction:column;flex:1;min-height:0"></div>');
         w.appendChild(scroll);
-        var agBar = window.daylightSelect && daylightSelect.bar("agenda");
-        if (agBar) inner.appendChild(agBar);
         return w;
       }
 

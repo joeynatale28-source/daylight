@@ -44,17 +44,7 @@ for(const theme of ['dark','light']){
   check(T('"Your colors" with none saved takes only its label + the add tile on the color grid, then normal card spacing'),ycs.count===0&&ycs.labelToTile<=12,J(ycs));
   await page.evaluate(()=>document.querySelector('.dl-manage [data-done]').click());await sleep(500);
 
-  // ================= Fix 2: Support section directly above the account block
-  const sb=await page.evaluate(()=>{const sb=document.querySelector('#sidebar');const q=s=>sb.querySelector(s).getBoundingClientRect();const lists=[...sb.querySelectorAll('.cal-list')];const subs=lists[lists.length-1].getBoundingClientRect();const lab=[...sb.querySelectorAll('.side-label')].find(l=>/Support/.test(l.textContent)).querySelector('span').getBoundingClientRect();const rows=[...sb.querySelectorAll('.side-row')];const set=rows[rows.length-1].getBoundingClientRect();const prof=q('.profile-wrap');
-   return {order:rows.map(r=>r.getAttribute('title')).slice(-3),gapAboveSupport:Math.round(lab.top-subs.bottom),gapSettingsProfile:Math.round(prof.top-set.bottom),profBottom:Math.round(prof.bottom),sbBottom:Math.round(sb.getBoundingClientRect().bottom)}});
-  check(T('sidebar: Support / Admin / Documentation sit in a quiet footer group right above the account block (no Settings row — one Settings only)'),sb.gapSettingsProfile<=40&&sb.sbBottom-sb.profBottom<=16&&sb.order.join()==='Support Center,Admin,Documentation',J(sb));
-  await shot('2-sidebar');
-  await page.evaluate(()=>{state.sidebarRail=true;renderSidebar()});await sleep(500);
-  const rail=await page.evaluate(()=>{const sb=document.querySelector('#sidebar');const rows=[...sb.querySelectorAll('.side-row')];const set=rows[rows.length-1].getBoundingClientRect(),prof=sb.querySelector('.profile-wrap').getBoundingClientRect();return {last:rows[rows.length-1].getAttribute('title'),gap:Math.round(prof.top-set.bottom),bottoms:sb.getBoundingClientRect().bottom-prof.bottom}});
-  check(T('collapsed rail: the same rows stay bottom-anchored above the account block'),rail.gap<=40&&rail.bottoms<=16,J(rail));
-  await shot('2-sidebar-rail');
-  await page.evaluate(()=>{state.sidebarRail=false;renderSidebar()});await sleep(400);
-
+  // Fix 2 (Support section above the account block / collapsed rail) retired: Support, Admin and Documentation now live in the top-bar account menu; the sidebar has no rail.
   // ================= Fix 4: the logo goes home
   await page.evaluate(()=>{state.cursor=new Date(2026,11,9);state.selected=new Date(2026,11,9);state.view='week';state.section='tasks';renderAll(false)});await sleep(500);
   const home=await page.evaluate(()=>{const b=document.querySelector('.brand-home');const cs=getComputedStyle(b);return {label:b.getAttribute('aria-label'),tag:b.tagName,cursor:cs.cursor,hasMark:!!b.querySelector('.logo-tile img'),hasWord:/Daylight/.test(b.textContent)}});

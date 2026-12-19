@@ -726,3 +726,9 @@ html{scroll-padding-top:84px}
 .mk{font-size:max(calc(100cqw / 42),11.5px)}
 .mk .ev{font-size:max(.8em,10px)}
 .mk .wk i,.mk .cap{font-size:max(.85em,10px)}
+
+/* Product mocks follow the app: Google-Calendar chips (saturated colour, white text, no left stripe) */
+.mk .ev,.mk .ec{border-left:0;background:var(--c);color:#fff;border-radius:.3em}
+.mk .ev[style*="#d9952a"],.mk .ec[style*="#d9952a"]{color:#202124}
+.sc4 .ec{border-left:0;background:var(--c);color:#fff}
+.sc4 .ec[style*="#d9952a"]{color:#202124}
