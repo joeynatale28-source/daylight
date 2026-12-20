@@ -106,7 +106,7 @@ async function renderConsent(){
     '<div class="dl-consent-actions"><button type="button" class="btn-ghost" id="dl-oauth-deny">Cancel</button>'+
        '<button type="button" class="btn-primary" id="dl-oauth-allow">Allow access</button></div>'+
     /* Shelf shares this sign-in (same Supabase project), and Supabase sends every app's approval here: hand a Shelf request to Shelf's own screen */
-    '<p class="dl-oauth-summary" style="text-align:center"><a href="'+esc(location.origin+'/shelf/?oauth_consent=1&authorization_id='+encodeURIComponent(id))+'">Connecting Shelf instead? Continue in Shelf</a></p>'+
+    '<p class="dl-oauth-summary" style="text-align:center"><a href="'+esc('https://joeynatale28-source.github.io/shelf/?oauth_consent=1&authorization_id='+encodeURIComponent(id))+'">Connecting Shelf instead? Continue in Shelf</a></p>'+
     '<p class="dl-oauth-footer" id="dl-oauth-footer"></p>'+
     '<div class="dl-oauth-switch"><span id="dl-oauth-logged"></span>'+
       '<button type="button" class="dl-oauth-switch-account" id="dl-oauth-switch">Switch accounts</button></div>';
