@@ -67,12 +67,9 @@
 
   /* ---------------------------------------------------------------- markup */
   buildAuthFormInner = function () {
-    /* Private build (Daylight is one person's calendar): sign-in is Google or a passkey only. No email/password fields, no Create account,
-       no Forgot password. The older email/password/sign-up/reset markup below is kept in the file but can no longer be reached. */
-    if (!window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) {
-      authState.mode = "login";
-      return mark() + '<h1 class="auth-headline is-one-line">Sign in</h1>' + msgHtml() + '<div class="auth-methods-only">' + methodsHtml(true, true) + "</div>";
-    }
+    /* Private build (Daylight is one person's calendar): sign-in is email + password, Google, or a passkey. There is no sign-up mode and no
+       "Create an account" link anywhere; only login and the password-reset steps are reachable. */
+    if (!window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL && authState.mode !== "forgot-email" && authState.mode !== "forgot-sent") authState.mode = "login";
     var mode = authState.mode;
     if (mode === "forgot-email") {
       return mark() + '<h1 class="auth-headline is-one-line">Forgot password?</h1>' +
@@ -98,7 +95,7 @@
     if (mode === "login") {
       html = html.replace('id="authForgot"', 'id="authForgotLink"');
       var forgotRow = html.indexOf('<div class="auth-forgot-row">');
-      var tail = msgHtml() + methodsHtml(true) + footerHtml(true);
+      var tail = msgHtml() + methodsHtml(true) + (window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL ? footerHtml(true) : "");
       html = html.replace(/(<div class="auth-forgot-row">[\s\S]*?<\/div>)/, "$1" + tail);
       if (forgotRow < 0) html += tail;
     } else if (mode === "signup") {
@@ -255,7 +252,8 @@
 
   enterApp = async function () {
     var root = document.getElementById("authRoot");
-    if (authState.mode === "signup") return signUp(root);
+    if (!window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL && authState.mode === "signup") authState.mode = "login";
+    if (authState.mode === "signup" && window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) return signUp(root);
     if (authState.mode === "forgot-email") return requestReset(root, false);
     return baseEnter.apply(this, arguments);
   };
