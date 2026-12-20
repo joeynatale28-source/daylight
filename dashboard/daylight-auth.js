@@ -36,8 +36,8 @@
   var base = buildAuthFormInner;
   var baseBind = bindAuthFormInner;
   var baseEnter = enterApp;
-  var SETTINGS_URL = "https://usihrcucnreecynewgbd.supabase.co/auth/v1/settings";
-  var KEY = "sb_publishable_rFlNj3ZOQtyO-CTftzUhwQ_l9dkfFjM";
+  var SETTINGS_URL = "https://pqnhcxtbaadzchtfufit.supabase.co/auth/v1/settings";
+  var KEY = "sb_publishable_EVGoFIpADuC6-F45xA6k7w_xefMOzvC";
   var flash = null;      /* { kind: "error"|"info", text } shown once under the form's fields, then cleared */
   var busy = false;
 

@@ -12,7 +12,7 @@ try{
  check(Array.isArray(rows)&&rows.every(r=>emails.has(r.email)),'every listed person is a real account of this project',names);
  check(!JSON.stringify(rows).match(/Nathan T|Chris D|Ava G/),'no placeholder people (Nathan T., Chris D., Ava G.)');
  const ctx=await browser.createBrowserContext();const page=await ctx.newPage();await page.setViewport({width:1440,height:900});await skipCheck(page);
- await page.goto(site.url+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(s=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1');sessionStorage.setItem('daylight-admin-tab','users')},tok);
+ await page.goto(site.url+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(s=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1');sessionStorage.setItem('daylight-admin-tab','users')},tok);
  await page.goto(site.url+'dashboard/admin',{waitUntil:'load'});await sleep(8000);
  const shown=await page.evaluate(()=>({text:document.querySelector('.dl-um-host')?.innerText||'',rows:document.querySelectorAll('.dl-um-row,.dl-um-person,[data-user]').length}));
  console.log('INFO page shows',shown.rows,'rows;',shown.text.replace(/\s+/g,' ').slice(0,300));

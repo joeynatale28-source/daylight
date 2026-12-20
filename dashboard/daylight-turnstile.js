@@ -7,8 +7,8 @@
 (function () {
   "use strict";
   var SITE_KEY = "0x4AAAAAAGIfeIbpHfLEL4Jo";
-  var VERIFY_URL = "https://usihrcucnreecynewgbd.supabase.co/functions/v1/turnstile-verify";
-  var PUBLISHABLE_KEY = "sb_publishable_rFlNj3ZOQtyO-CTftzUhwQ_l9dkfFjM";
+  var VERIFY_URL = "https://pqnhcxtbaadzchtfufit.supabase.co/functions/v1/turnstile-verify";
+  var PUBLISHABLE_KEY = "sb_publishable_EVGoFIpADuC6-F45xA6k7w_xefMOzvC";
   var FRESH_MS = 5 * 60 * 1000, RANDOM_CHANCE = 0.03;
   var scriptP = null, styled = false;
 

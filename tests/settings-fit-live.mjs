@@ -5,7 +5,7 @@ try{
  const A=await makeUser('sf');const tok=await tokenFor(A);
  for(const [w,h] of [[1919,998],[1440,800],[1280,600],[1100,480],[390,700],[390,520]]){
   const ctx=await browser.createBrowserContext();const page=await ctx.newPage();await page.setViewport({width:w,height:h});await skipCheck(page);
-  await page.goto(site.url+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(s=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s))},tok);
+  await page.goto(site.url+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(s=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s))},tok);
   await page.goto(site.url+'dashboard/',{waitUntil:'load'});await sleep(5500);
   await page.evaluate(()=>openSettings());await sleep(1500);
   const m=await page.evaluate(()=>{const d=document.querySelector('.settings-dialog'),p=document.querySelector('.settings-pane'),r=d.getBoundingClientRect(),pr=p.getBoundingClientRect(),rail=document.querySelector('.settings-rail');

@@ -2,7 +2,7 @@
 import {check,sleep,makeUser,cleanup,launchBrowser,siteUrl,failures,skipCheck}from './live-lib.mjs';
 const site=await siteUrl();const SITE=site.url;
 const browser=await launchBrowser();
-const who=p=>p.evaluate(()=>({path:location.pathname.replace(/^.*\/(?=dashboard\/|login\/)/,'/'),email:document.querySelector('.profile-email')?.textContent||'',stored:(()=>{try{return JSON.parse(localStorage.getItem('sb-usihrcucnreecynewgbd-auth-token')).user.email}catch(e){return ''}})()}));
+const who=p=>p.evaluate(()=>({path:location.pathname.replace(/^.*\/(?=dashboard\/|login\/)/,'/'),email:document.querySelector('.profile-email')?.textContent||'',stored:(()=>{try{return JSON.parse(localStorage.getItem('sb-pqnhcxtbaadzchtfufit-auth-token')).user.email}catch(e){return ''}})()}));
 try{
  const A=await makeUser('ta',{owner:true}),B=await makeUser('tb');
  const ctx=await browser.createBrowserContext();

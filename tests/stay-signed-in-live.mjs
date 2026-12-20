@@ -11,7 +11,7 @@ try{
  const T0=Date.now();
  await t1.goto(SITE+'login/',{waitUntil:'domcontentloaded'});
  /* the access token is about to expire: the client has to refresh it during use */
- await t1.evaluate(s=>{s.expires_at=Math.floor(Date.now()/1000)+45;localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
+ await t1.evaluate(s=>{s.expires_at=Math.floor(Date.now()/1000)+45;localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
  await t1.goto(SITE+'dashboard/',{waitUntil:'load'});await t2.goto(SITE+'dashboard/admin',{waitUntil:'load'});await sleep(5000);
  const go=async(p,fn)=>{await p.bringToFront();await p.evaluate(fn).catch(()=>{})};
  const steps=[()=>[...document.querySelectorAll('.side-row')].find(b=>b.title==='Tasks')?.click(),()=>window.daylightSupport&&window.daylightSupport.open(),()=>[...document.querySelectorAll('.side-row')].find(b=>b.title==='Admin')?.click(),()=>[...document.querySelectorAll('.side-row')].find(b=>b.title==='Calendar')?.click()];

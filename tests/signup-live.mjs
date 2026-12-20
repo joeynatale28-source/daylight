@@ -26,7 +26,7 @@ try{
   const page=await browser.newPage();await page.setViewport({width:w,height:h});
   const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/favicon|Failed to load resource/.test(m.text()))errs.push(m.text().slice(0,160))});
   await page.goto(SITE+'login/',{waitUntil:'domcontentloaded'});
-  await page.evaluate((s)=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s));sessionStorage.setItem('daylight-sc-ok',String(Date.now()+864e5))},tk);
+  await page.evaluate((s)=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s));sessionStorage.setItem('daylight-sc-ok',String(Date.now()+864e5))},tk);
   await page.goto(SITE+'dashboard/',{waitUntil:'load'});await sleep(5000);
   check(await page.evaluate(()=>!!document.querySelector('.dl-onb')||/Welcome to Daylight/.test(document.body.innerText)),`${tag}: a new user is welcomed with onboarding`);
   await page.keyboard.press('Escape');await sleep(600);

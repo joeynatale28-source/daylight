@@ -1,9 +1,9 @@
 -- Daylight status system: the check store, the public summary read, owner-only maintenance windows, and the 5-minute schedule.
--- Run once in the SQL editor of the NEW project (usihrcucnreecynewgbd). Safe to re-run.
+-- Run once in the SQL editor of the NEW project (pqnhcxtbaadzchtfufit). Safe to re-run.
 --
 -- After running: set each ping address on the five own-service rows (they are public addresses, not credentials, and are never
 -- shown on the page, so they are not kept in this file):
---   update public.status_services set ping_url = 'https://usihrcucnreecynewgbd.supabase.co/functions/v1/status/<16 random><word><16 random>' where key = '<word>';
+--   update public.status_services set ping_url = 'https://pqnhcxtbaadzchtfufit.supabase.co/functions/v1/status/<16 random><word><16 random>' where key = '<word>';
 -- Then deploy the `status` and `status-check` Edge Functions (verify_jwt = false; the checker authenticates itself with the stored key).
 
 create extension if not exists pg_net with schema extensions;
@@ -223,7 +223,7 @@ end $$;
 select cron.unschedule('daylight-status-check') where exists (select 1 from cron.job where jobname = 'daylight-status-check');
 select cron.schedule('daylight-status-check', '*/5 * * * *', $job$
   select net.http_post(
-    url := 'https://usihrcucnreecynewgbd.supabase.co/functions/v1/status-check',
+    url := 'https://pqnhcxtbaadzchtfufit.supabase.co/functions/v1/status-check',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-checker-key', (select value from public.status_config where key = 'checker_key')),
     body := '{}'::jsonb,
     timeout_milliseconds := 30000);

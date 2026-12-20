@@ -7,7 +7,7 @@ try{
  for(const [w,h] of [[1919,998],[1440,800],[1280,640]]){
   const ctx=await browser.createBrowserContext();const page=await ctx.newPage();await page.setViewport({width:w,height:h});await skipCheck(page);
   await page.goto(SITE+'login/',{waitUntil:'domcontentloaded'});
-  await page.evaluate(s=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
+  await page.evaluate(s=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
   await page.goto(SITE+'dashboard/',{waitUntil:'load'});await sleep(6000);await page.keyboard.press('Escape');await sleep(500);
   const m=await page.evaluate(()=>{const g=document.querySelector('.month-grid'),rows=[...document.querySelectorAll('.month-week')],last=rows[rows.length-1].getBoundingClientRect(),gr=g.getBoundingClientRect();
    return {vh:innerHeight,appH:getComputedStyle(document.documentElement).getPropertyValue('--dl-app-h'),gridTop:Math.round(gr.top),gridH:Math.round(gr.height),client:g.clientHeight,scrollH:g.scrollHeight,rowH:Math.round(rows[0].getBoundingClientRect().height),lastBottom:Math.round(last.bottom),clear:Math.round(innerHeight-last.bottom),docScroll:document.documentElement.scrollHeight-innerHeight,pad:getComputedStyle(g).paddingBottom,oy:getComputedStyle(g).overflowY}});

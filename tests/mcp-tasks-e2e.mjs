@@ -49,7 +49,7 @@ try{
  check(!d.err&&s.t[0].done===true,'complete_task with completed sent as the text "true" works',d);
  /* the app shows it completed on the Tasks page */
  const ctx=await browser.createBrowserContext();const page=await ctx.newPage();await page.setViewport({width:1440,height:900});await skipCheck(page);
- await page.goto(site.url+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(t=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(t))},tok);
+ await page.goto(site.url+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(t=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(t))},tok);
  await page.goto(site.url+'dashboard/tasks',{waitUntil:'load'});await sleep(6000);
  let ui=await page.evaluate(()=>({rows:[...document.querySelectorAll('.task-row')].map(r=>({t:r.querySelector('.task-title').textContent,done:r.classList.contains('done')})),sub:document.querySelector('.tasks-sub')?.textContent||''}));
  check(ui.rows.length===1&&ui.rows[0].t==='MCP e2e task A'&&ui.rows[0].done,'the Tasks page shows the task, completed',ui);

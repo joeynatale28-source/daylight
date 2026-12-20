@@ -10,7 +10,7 @@ try{
   const ctx=await browser.createBrowserContext();const page=await ctx.newPage();await page.setViewport({width:1440,height:900});await skipCheck(page);
   await page.evaluateOnNewDocument(watcher);
   const cdp=await page.createCDPSession();await cdp.send('Network.enable');await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:250,downloadThroughput:400*1024,uploadThroughput:200*1024});
-  await page.goto(SITE+'login/',{waitUntil:'domcontentloaded'}).catch(()=>{});await page.evaluate(s=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
+  await page.goto(SITE+'login/',{waitUntil:'domcontentloaded'}).catch(()=>{});await page.evaluate(s=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
   await page.goto(SITE+url,{waitUntil:'load'});await sleep(9000);
   const b=await page.evaluate(()=>window.__blank);const uniq=[...new Set(b.map(x=>x.cls+'|'+x.h))];
   check(b.length===0,`${tag}: cold load on a slow connection never shows an empty card`,uniq.slice(0,6));
@@ -18,7 +18,7 @@ try{
  }
  /* in-app: opening Support and Admin from the sidebar */
  const ctx=await browser.createBrowserContext();const page=await ctx.newPage();await page.setViewport({width:1440,height:900});await skipCheck(page);await page.evaluateOnNewDocument(watcher);
- await page.goto(SITE+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(s=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
+ await page.goto(SITE+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(s=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
  await page.goto(SITE+'dashboard/',{waitUntil:'load'});await sleep(6000);
  await page.evaluate(()=>{window.__blank=[]});
  for(const t of ['Support','Admin','Support','Admin']){await page.evaluate(t=>{if(t==='Support')window.daylightSupport.open();else [...document.querySelectorAll('.side-row')].find(b=>b.title==='Admin').click()},t);await sleep(1800)}

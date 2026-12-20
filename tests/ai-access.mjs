@@ -57,7 +57,7 @@ for(const theme of ['dark','light']){
   await page.evaluate(()=>document.querySelectorAll('.settings-pane [data-list] .dl-sec-row')[0].querySelector('button').click());
   await page.waitForSelector('.dl-ai-steps',{timeout:3000});await sleep(400);
   const panel=await page.evaluate(()=>({title:document.querySelector('.dialog-title').textContent,url:document.querySelector('#aiUrl').value,steps:[...document.querySelectorAll('.dl-ai-steps li')].map(l=>l.textContent),copy:!!document.querySelector('[data-copy]')}));
-  check(T('Claude connect panel: the MCP address with Copy and the exact steps'),panel.title==='Connect Claude'&&panel.url==='https://usihrcucnreecynewgbd.supabase.co/functions/v1/mcp'&&panel.copy&&panel.steps.join('|')==='Open Claude and go to Settings → Connectors.|Choose Add custom connector.|Paste the address above.|Choose “Register automatically”.|Leave Client ID and Client Secret blank.|Approve access in Daylight.',J(panel));
+  check(T('Claude connect panel: the MCP address with Copy and the exact steps'),panel.title==='Connect Claude'&&panel.url==='https://pqnhcxtbaadzchtfufit.supabase.co/functions/v1/mcp'&&panel.copy&&panel.steps.join('|')==='Open Claude and go to Settings → Connectors.|Choose Add custom connector.|Paste the address above.|Choose “Register automatically”.|Leave Client ID and Client Secret blank.|Approve access in Daylight.',J(panel));
   await shot('3-connect-claude');
   await page.keyboard.press('Escape');await sleep(400);
   await page.evaluate(()=>{window.__oauthGrants=window.__oauthGrants.filter(g=>g.client_id!=='c-gpt');window.__tbl.mcp_grants.forEach(g=>{if(g.client_id==='c-gpt')g.revoked_at=new Date().toISOString()})});

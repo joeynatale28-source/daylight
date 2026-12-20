@@ -6,7 +6,7 @@ try{
  const lists={};
  for(const [tag,u] of [['owner',A],['plain',B],['owner',A],['plain',B]]){
   const tok=await tokenFor(u);const ctx=await browser.createBrowserContext();const page=await ctx.newPage();await page.setViewport({width:1440,height:900});await skipCheck(page);
-  await page.goto(SITE+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(s=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
+  await page.goto(SITE+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(s=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
   await page.goto(SITE+'dashboard/',{waitUntil:'load'});await sleep(6000);await page.keyboard.press('Escape');
   await page.evaluate(()=>[...document.querySelectorAll('.side-row')].find(b=>b.title==='Settings').click());await sleep(1800);
   const l=await page.evaluate(()=>[...document.querySelectorAll('.settings-rail .sr-item span')].map(s=>s.textContent.trim()));

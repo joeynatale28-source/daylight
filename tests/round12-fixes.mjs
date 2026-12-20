@@ -13,7 +13,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let failed=false;
 const check=(n,ok,d)=>{if(!ok)failed=true;console.log((ok?'PASS ':'FAIL ')+n+(ok||!d?'':'  -> '+d))};
 const J=x=>JSON.stringify(x);
-const FEED='https://usihrcucnreecynewgbd.supabase.co/functions/v1/ical-feed/9f3c2a7e5b1d4c8aa0e6f2b7d1c3e5a9.ics';
+const FEED='https://pqnhcxtbaadzchtfufit.supabase.co/functions/v1/ical-feed/9f3c2a7e5b1d4c8aa0e6f2b7d1c3e5a9.ics';
 
 for(const theme of ['dark','light']){
  const T=s=>`${theme}: ${s}`;

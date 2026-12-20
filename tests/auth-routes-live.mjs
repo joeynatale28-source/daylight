@@ -13,7 +13,7 @@ try{
  async function cold(tok,url,wait=9000){
   const ctx=await browser.createBrowserContext();const page=await ctx.newPage();await page.setViewport({width:1440,height:900});await skipCheck(page);
   await page.goto(SITE+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(()=>{});
-  await page.evaluate(s=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
+  await page.evaluate(s=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},tok);
   await page.goto(SITE+url,{waitUntil:'load'});await sleep(wait);
   const w=await where(page);return {w,page,ctx};
  }
@@ -57,7 +57,7 @@ try{
  for(const [cached,typed,tag] of [[ta,B,'cached owner, typed plain'],[tb,A,'cached plain, typed owner']]){
   const c2=await browser.createBrowserContext();const p2=await c2.newPage();await p2.setViewport({width:1440,height:900});await skipCheck(p2);
   await p2.goto(SITE+'login/',{waitUntil:'domcontentloaded'});
-  await p2.evaluate(s=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},cached);
+  await p2.evaluate(s=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s));localStorage.setItem('daylight-onboarded','1')},cached);
   /* sign-in page is opened WITH a cached session present, and credentials are typed as soon as the form exists */
   await p2.goto(SITE+'login/',{waitUntil:'domcontentloaded'});
   let landed=null;

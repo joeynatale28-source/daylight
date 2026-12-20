@@ -5,7 +5,7 @@ try{
  const A=await makeUser('td');const tok=await tokenFor(A);
  const ctx=await browser.createBrowserContext();const page=await ctx.newPage();await page.setViewport({width:1440,height:900});await skipCheck(page);
  const errs=[];page.on('pageerror',e=>errs.push(e.message));
- await page.goto(site.url+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(s=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s))},tok);
+ await page.goto(site.url+'login/',{waitUntil:'domcontentloaded'});await page.evaluate(s=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s))},tok);
  await page.goto(site.url+'dashboard/tasks',{waitUntil:'load'});await sleep(6000);
  await page.evaluate(()=>{const c=state.calendars.find(c=>!c.subscribed&&!c.builtin&&!c.holiday)||state.calendars[0];state.tasks.push(mkTask('Live due-date check',c.id,sod(TODAY),false,false,''));refreshTasks(false)});await sleep(500);
  const full=await page.evaluate(()=>fmtDateShort(sod(TODAY)));

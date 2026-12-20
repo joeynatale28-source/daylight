@@ -65,6 +65,6 @@ export async function siteUrl(){
 }
 /* the same sign-in the real app stores */
 export async function putSession(page,tok){
- await page.evaluate((s)=>{localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify(s))},tok);
+ await page.evaluate((s)=>{localStorage.setItem('sb-pqnhcxtbaadzchtfufit-auth-token',JSON.stringify(s))},tok);
 }
 export const skipCheck=page=>page.evaluateOnNewDocument(()=>{try{sessionStorage.setItem('daylight-sc-ok',String(Date.now()+864e5))}catch(e){}});
