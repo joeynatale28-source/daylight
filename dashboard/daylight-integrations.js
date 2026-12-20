@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const cloud = window.daylightCloud;
-  const API = 'https://usihrcucnreecynewgbd.supabase.co/functions/v1/';
+  const API = 'https://__DAYLIGHT_SUPABASE_REF__.supabase.co/functions/v1/';
   const readOnlyCals = new Set();
   let remoteIds = new Set();
   let subscriptionRows = [];

@@ -38,8 +38,16 @@ jobs:
       - name: Check out Daylight
         uses: actions/checkout@v4
       - name: Prepare public site
+        env:
+          DAYLIGHT_SUPABASE_REF: ${{ vars.DAYLIGHT_SUPABASE_REF }}
+          DAYLIGHT_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.DAYLIGHT_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
+          # Supabase project config comes from repository settings, never from the code:
+          #   variable DAYLIGHT_SUPABASE_REF (project ref) and secret DAYLIGHT_SUPABASE_PUBLISHABLE_KEY (publishable/anon key).
+          test -n "${DAYLIGHT_SUPABASE_REF}" || { echo "Missing repository variable DAYLIGHT_SUPABASE_REF"; exit 1; }
+          test -n "${DAYLIGHT_SUPABASE_PUBLISHABLE_KEY}" || { echo "Missing repository secret DAYLIGHT_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+          [[ "${DAYLIGHT_SUPABASE_REF}" =~ ^[a-z0-9]{20}$ ]] || { echo "DAYLIGHT_SUPABASE_REF is not a Supabase project ref"; exit 1; }
           mkdir -p _site
           # one site: landing page (/), sign-in (/login), create account (/sign-up), the app (/dashboard), shared assets
           cp index.html 404.html _site/
@@ -49,6 +57,12 @@ jobs:
           grep -rl "__BUILD_ID__" _site --include='*.html' | xargs sed -i "s/__BUILD_ID__/${GITHUB_SHA}/g"
           sed -i "s/__BUILD_ID__/${GITHUB_SHA}/g" _site/dashboard/boot.js
           grep -q "${GITHUB_SHA}" _site/dashboard/index.html
+          # point the app at the configured Supabase project
+          grep -rlE "__DAYLIGHT_SUPABASE_(REF|PUBLISHABLE_KEY)__" _site --include='*.js' --include='*.html' | while read -r f; do
+            sed -i -e "s|__DAYLIGHT_SUPABASE_REF__|${DAYLIGHT_SUPABASE_REF}|g" -e "s|__DAYLIGHT_SUPABASE_PUBLISHABLE_KEY__|${DAYLIGHT_SUPABASE_PUBLISHABLE_KEY}|g" "$f"
+          done
+          if grep -rqE "__DAYLIGHT_SUPABASE_(REF|PUBLISHABLE_KEY)__|usihrcucnreecynewgbd" _site; then echo "Supabase config not applied everywhere"; exit 1; fi
+          grep -q "${DAYLIGHT_SUPABASE_REF}" _site/dashboard/daylight-cloud.js
           # every full dashboard page has its own URL: /dashboard/tasks, /dashboard/support, /dashboard/admin (the same app page, one folder deeper)
           for r in tasks support admin; do
             mkdir -p "_site/dashboard/$r"
@@ -63,9 +77,11 @@ jobs:
           banner_count="$(find _site/assets/banners -type f -name '*.webp' | wc -l | tr -d ' ')"
           test "$banner_count" = "91"
       - name: Verify deployed Supabase edge functions
+        env:
+          DAYLIGHT_SUPABASE_REF: ${{ vars.DAYLIGHT_SUPABASE_REF }}
         run: |
           set -euo pipefail
-          base="https://usihrcucnreecynewgbd.supabase.co/functions/v1"
+          base="https://${DAYLIGHT_SUPABASE_REF}.supabase.co/functions/v1"
           origin="https://joeynatale28-source.github.io"
           for fn in ical-feed places; do
             preflight="$(curl -sS -o /dev/null -w '%{http_code}' -X OPTIONS "$base/$fn" \

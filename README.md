@@ -20,7 +20,10 @@ Serve over HTTPS (or localhost). Do **not** use `file://`, which cannot be trust
 
 ## Supabase configuration
 
-Supabase project: **Daylight** (`usihrcucnreecynewgbd`).
+Supabase project: **main** (Project Group "Joey Natale"). The code never holds the project's address or key: the
+GitHub Pages deploy fills them in from the repository variable `DAYLIGHT_SUPABASE_REF` (project ref) and the
+repository secret `DAYLIGHT_SUPABASE_PUBLISHABLE_KEY` (publishable key). For local testing, replace
+`__DAYLIGHT_SUPABASE_REF__` and `__DAYLIGHT_SUPABASE_PUBLISHABLE_KEY__` in a local copy of the site, never in a commit.
 
 The new application uses Supabase email/password authentication through `auth.signInWithPassword()`. Sessions refresh and persist in the browser. No sign-up page is exposed; create/enable accounts via **Supabase Dashboard → Authentication → Users**. Supabase's `workspace_snapshots` table stores each signed-in user's complete UI data as JSONB, keyed to the account's `auth.uid()`. Existing snapshots are read and carried forward without deleting the legacy rows or any other app tables.
 
@@ -196,11 +199,11 @@ Supabase Auth OAuth server.** Open the Daylight Supabase Dashboard:
    `/daylight/oauth/consent?authorization_id=...` back into the app, retaining
    the authorization ID in the URL query. Confirm the final consent URL in
    the browser before connecting clients.
-4. Use `https://usihrcucnreecynewgbd.supabase.co/functions/v1/mcp` as
+4. Use `https://<project ref>.supabase.co/functions/v1/mcp` as
    the ChatGPT/Claude OAuth MCP server URL. The OAuth resource endpoint is
    on the Supabase project origin (no custom-domain proxy).
 5. For developer tokens, keep using the legacy endpoint
-   `https://usihrcucnreecynewgbd.supabase.co/functions/v1/mcp`.
+   `https://<project ref>.supabase.co/functions/v1/mcp`.
 
 The new OAuth endpoint uses `withOAuthProtectedResource()` and
 `withSupabase({auth:'user'})`. The user-scoped client calls a constrained

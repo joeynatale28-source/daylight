@@ -6,8 +6,8 @@
 (function () {
   'use strict';
 
-  var URL = 'https://usihrcucnreecynewgbd.supabase.co';
-  var PUBLISHABLE_KEY = 'sb_publishable_rFlNj3ZOQtyO-CTftzUhwQ_l9dkfFjM';
+  var URL = 'https://__DAYLIGHT_SUPABASE_REF__.supabase.co';
+  var PUBLISHABLE_KEY = '__DAYLIGHT_SUPABASE_PUBLISHABLE_KEY__';
   var client = window.supabase && window.supabase.createClient
     ? window.supabase.createClient(URL, PUBLISHABLE_KEY, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, experimental: { passkey: true } }
@@ -918,7 +918,7 @@
   (function earlyCacheRender() {
     if (recovery) return;
     try {
-      var stored = JSON.parse(localStorage.getItem('sb-usihrcucnreecynewgbd-auth-token') || 'null');
+      var stored = JSON.parse(localStorage.getItem('sb-__DAYLIGHT_SUPABASE_REF__-auth-token') || 'null');
       var hinted = stored && stored.user && stored.user.id ? stored.user : null;
       if (hinted) warmWorkspace(hinted, 0);
     } catch (e) { console.warn('Early cache render skipped', e); }
@@ -1004,7 +1004,7 @@
       if (!user) showSignedOut();
     });
   }
-  function hasStoredSession() { try { return !!JSON.parse(localStorage.getItem('sb-usihrcucnreecynewgbd-auth-token') || 'null'); } catch (e) { return false; } }
+  function hasStoredSession() { try { return !!JSON.parse(localStorage.getItem('sb-__DAYLIGHT_SUPABASE_REF__-auth-token') || 'null'); } catch (e) { return false; } }
   restoreSession();
   document.addEventListener('visibilitychange', function () {
     if (document.hidden && user && !loading) saveWorkspace();

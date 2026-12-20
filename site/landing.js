@@ -32,7 +32,7 @@
      so an edited, deactivated or deleted banner never lingers. */
   var holder = d.getElementById('banners');
   if (holder && w.fetch) {
-    var SUPA = 'https://usihrcucnreecynewgbd.supabase.co', KEY = 'sb_publishable_rFlNj3ZOQtyO-CTftzUhwQ_l9dkfFjM';
+    var SUPA = 'https://__DAYLIGHT_SUPABASE_REF__.supabase.co', KEY = '__DAYLIGHT_SUPABASE_PUBLISHABLE_KEY__';
     var lastKey = '';
     var textOn = function (hex) {
       var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
@@ -357,7 +357,7 @@
     var ST = { data: null, failed: false, subs: [], at: 0, busy: false };
     var stLoad = function () {
       if (ST.busy) return; ST.busy = true;
-      w.fetch('https://usihrcucnreecynewgbd.supabase.co/rest/v1/rpc/status_public', { method: 'POST', headers: { apikey: 'sb_publishable_rFlNj3ZOQtyO-CTftzUhwQ_l9dkfFjM', 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store' })
+      w.fetch('https://__DAYLIGHT_SUPABASE_REF__.supabase.co/rest/v1/rpc/status_public', { method: 'POST', headers: { apikey: '__DAYLIGHT_SUPABASE_PUBLISHABLE_KEY__', 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store' })
         .then(function (r) { if (!r.ok) throw new Error('status'); return r.json(); })
         .then(function (j) { ST.data = j; ST.failed = false; })
         .catch(function () { ST.failed = true; })

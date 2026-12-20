@@ -149,14 +149,14 @@ for(const theme of ['light','dark']){
   const lo=await open(theme,1440,900,{rel:'privacy/'});await sleep(600);
   await lo.page.click('.nav .brand');await sleep(700);
   check(T('signed out: the nav logo on a legal page goes to the homepage'),new URL(lo.page.url()).pathname==='/','');
-  await lo.page.evaluate(()=>localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify({access_token:'t',refresh_token:'r',user:{id:'u'}})));
+  await lo.page.evaluate(()=>localStorage.setItem('sb-__DAYLIGHT_SUPABASE_REF__-auth-token',JSON.stringify({access_token:'t',refresh_token:'r',user:{id:'u'}})));
   await lo.page.goto(url+'privacy/',{waitUntil:'load'});await sleep(500);
   const seen=[];lo.page.on('framenavigated',f=>seen.push(new URL(f.url()).pathname));
   await lo.page.click('.nav .brand');await sleep(1200);
   check(T('signed in: the nav logo goes to the dashboard (the stand-in session is then refused by the real server, which is why the page ends on /login)'),seen.includes('/dashboard/'),J(seen));
   await lo.page.close();
   const lf=await open(theme,1440,900);await sleep(600);
-  await lf.page.evaluate(()=>localStorage.setItem('sb-usihrcucnreecynewgbd-auth-token',JSON.stringify({access_token:'t',refresh_token:'r',user:{id:'u'}})));
+  await lf.page.evaluate(()=>localStorage.setItem('sb-__DAYLIGHT_SUPABASE_REF__-auth-token',JSON.stringify({access_token:'t',refresh_token:'r',user:{id:'u'}})));
   await lf.page.goto(url,{waitUntil:'load'});await sleep(500);
   const seen2=[];lf.page.on('framenavigated',f=>seen2.push(new URL(f.url()).pathname));
   await lf.page.evaluate(()=>document.querySelector('.footer .brand').click());await sleep(1200);

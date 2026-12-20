@@ -8,7 +8,7 @@
    More AIs can be added later by adding one entry to AIS. Disconnect revokes the consent and marks the grant revoked: access ends at once. */
 (function () {
   "use strict";
-  var MCP_URL = window.DAYLIGHT_MCP_URL || "https://usihrcucnreecynewgbd.supabase.co/functions/v1/mcp";
+  var MCP_URL = window.DAYLIGHT_MCP_URL || "https://__DAYLIGHT_SUPABASE_REF__.supabase.co/functions/v1/mcp";
   var AIS = [
     { id: "claude", name: "Claude", re: /claude|anthropic/i, logo: "../assets/Claude_AI_symbol.svg", pad: "19%", tile: "plain",
       steps: ["Open Claude and go to Settings → Connectors.", "Choose Add custom connector.", "Paste the address above.", "Choose “Register automatically”.", "Leave Client ID and Client Secret blank.", "Approve access in Daylight."] },
