@@ -165,45 +165,91 @@
   document.addEventListener('daylight:workspace-signed-out',()=>{
     currentUser=null;subscriptionRows=[];readOnlyCals.clear();remoteIds.clear();
   });
-  window.daylightExportCalendar=async function(cal){
-    if(!own()||!cal||cal.subscribed)return;
-    if(cal.builtin&&cal.id==='holidays'){
-      const year=new Date().getFullYear();
-      const holidays=window.daylightHolidaysForYear?.(year);
-      if(!Array.isArray(holidays)){toast('US Holidays export is unavailable. Reload the app and try again.');return}
-      const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
-      const escapeIcs=value=>String(value||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
-      const dateValue=date=>String(date.getFullYear()).padStart(4,'0')+String(date.getMonth()+1).padStart(2,'0')+String(date.getDate()).padStart(2,'0');
-      const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Daylight//US Holidays//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:US Holidays'];
-      holidays.forEach(event=>{
-        const start=new Date(event.start.getFullYear(),event.start.getMonth(),event.start.getDate());
-        const end=new Date(start);end.setDate(end.getDate()+1);
-        lines.push('BEGIN:VEVENT','UID:'+escapeIcs(event.id)+'@daylight','DTSTAMP:'+stamp,
-          'DTSTART;VALUE=DATE:'+dateValue(start),'DTEND;VALUE=DATE:'+dateValue(end),
-          'SUMMARY:'+escapeIcs(event.title),'END:VEVENT');
-      });
-      lines.push('END:VCALENDAR');
-      download('us-holidays.ics',lines.join('\r\n')+'\r\n');
-      toast('US Holidays exported');
-      return;
+  /* ---------------------------------------------------------------------------------------------------------------
+     Export .ics is built in the browser from the calendar's own events: no edge function, no network, no sign-in state.
+     (It used to POST to the ical-feed edge function, which failed with "failed to send edge function" whenever the request
+     could not complete, and it silently did nothing for US Holidays and any subscribed calendar.) */
+  const pad2=n=>String(n).padStart(2,'0');
+  const icsDate=d=>d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate());
+  const icsUtc=d=>d.getUTCFullYear()+pad2(d.getUTCMonth()+1)+pad2(d.getUTCDate())+'T'+pad2(d.getUTCHours())+pad2(d.getUTCMinutes())+pad2(d.getUTCSeconds())+'Z';
+  const icsText=v=>String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
+  function icsFold(line){
+    const out=[];let rest=line;
+    while(rest.length>73){out.push(rest.slice(0,73));rest=' '+rest.slice(73)}
+    out.push(rest);return out.join('\r\n');
+  }
+  function veventLines(ev,stamp){
+    const start=new Date(ev.start);let end=new Date(ev.end);
+    if(isNaN(+start))return [];
+    if(isNaN(+end)||end<=start)end=new Date(+start+3600000);
+    const allDay=!!ev.allDay;
+    const L=['BEGIN:VEVENT'];
+    const uid=String(ev.uid||ev.feed_uid||('daylight-'+ev.id));
+    L.push('UID:'+icsText(uid.includes('@')?uid:uid+'@daylight'),'DTSTAMP:'+stamp);
+    let rrule=String(ev.rrule||'').replace(/^RRULE:/i,'');
+    const freq=ev.recurrenceId?null:(ev.repeat?String(ev.repeat).toUpperCase():(rrule.match(/(?:^|;)FREQ=(\w+)/i)||[])[1]);
+    let s0=start,e0=end,wk=false;
+    if(ev.weekdaysOnly&&allDay&&!rrule&&!ev.repeat&&!ev.recurrenceId){
+      /* one record covering Monday-Friday inside a range: other calendar apps get a daily Mon-Fri rule */
+      const first=new Date(start);
+      for(let n=0;n<7&&(first.getDay()===0||first.getDay()===6);n++)first.setDate(first.getDate()+1);
+      rrule='FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;UNTIL='+icsDate(end);
+      s0=first;e0=new Date(first.getFullYear(),first.getMonth(),first.getDate());wk=true;
     }
-    if(cal.builtin)return;
-    try{
-      const ics=await call('ical-feed',{action:'export',calendar_id:cal.id});
-      download((cal.name||'calendar').replace(/[^a-z0-9_-]+/gi,'-')+'.ics',ics);
-      toast('Calendar exported');
-    }catch(error){toast(error.message||'Export failed');}
+    if(allDay){
+      const lastDay=new Date(e0.getFullYear(),e0.getMonth(),e0.getDate());   /* Daylight stores the inclusive last day (23:59) */
+      const exclusive=new Date(lastDay.getFullYear(),lastDay.getMonth(),lastDay.getDate()+1);   /* DTEND is exclusive; a weekday rule is one-day long */
+      L.push('DTSTART;VALUE=DATE:'+icsDate(s0),'DTEND;VALUE=DATE:'+icsDate(exclusive));
+    }else L.push('DTSTART:'+icsUtc(s0),'DTEND:'+icsUtc(e0));
+    if(ev.recurrenceId){const r=new Date(ev.recurrenceId);if(!isNaN(+r))L.push(allDay?'RECURRENCE-ID;VALUE=DATE:'+icsDate(r):'RECURRENCE-ID:'+icsUtc(r))}
+    if(!ev.recurrenceId&&(rrule||freq)){
+      if(!rrule)rrule='FREQ='+freq;
+      if(ev.repeatEnd&&!/UNTIL=|COUNT=/i.test(rrule)){const u=new Date(ev.repeatEnd);if(!isNaN(+u))rrule+=';UNTIL='+(allDay?icsDate(u):icsUtc(u))}
+      L.push('RRULE:'+rrule);
+    }
+    (Array.isArray(ev.exdates)?ev.exdates:[]).forEach(x=>{const d=new Date(x);if(!isNaN(+d))L.push(allDay?'EXDATE;VALUE=DATE:'+icsDate(d):'EXDATE:'+icsUtc(d))});
+    L.push('SUMMARY:'+icsText(ev.title||'Untitled'));
+    if(ev.desc||ev.description)L.push('DESCRIPTION:'+icsText(ev.desc||ev.description));
+    if(ev.loc||ev.location)L.push('LOCATION:'+icsText(ev.loc||ev.location));
+    if(typeof ev.reminder==='number'&&ev.reminder>=0)L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsText(ev.title||'Reminder'),'TRIGGER:'+(ev.reminder===0?'PT0S':'-PT'+ev.reminder+'M'),'END:VALARM');
+    L.push('END:VEVENT');
+    return L;
+  }
+  /* events: the calendar's own records. US Holidays are computed (never stored), so the current year's are generated here. */
+  function icsEventsFor(cal){
+    if(cal.id==='holidays'||cal.builtin){
+      const year=new Date().getFullYear();
+      return (window.daylightHolidaysForYear?window.daylightHolidaysForYear(year):[]).map(h=>({...h,uid:h.id+'@daylight'}));
+    }
+    return state.events.filter(e=>e.cal===cal.id&&String(e.status||'').toUpperCase()!=='CANCELLED');
+  }
+  window.daylightBuildIcs=function(cal,onlyEvent){
+    const stamp=icsUtc(new Date());
+    let list=icsEventsFor(cal);
+    if(onlyEvent)list=list.filter(e=>e===onlyEvent||e.id===onlyEvent.id||(onlyEvent.uid&&e.uid===onlyEvent.uid));
+    const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Daylight//Calendar//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:'+icsText(onlyEvent?onlyEvent.title:cal.name)];
+    let count=0;
+    list.forEach(e=>{const v=veventLines(e,stamp);if(v.length){count++;lines.push(...v)}});
+    lines.push('END:VCALENDAR');
+    return {text:lines.map(icsFold).join('\r\n')+'\r\n',count};
   };
-
-  window.daylightExportEvent=async function(event) {
-    if(!own())return;
-    const calendar=calendarRow(event.cal);
-    if(!calendar||calendar.builtin||calendar.subscribed){toast('Subscribed events cannot be exported individually');return;}
+  window.daylightExportCalendar=function(cal){
+    if(!cal)return;
     try{
-      const data=await call('ical-feed',{action:'export',calendar_id:calendar.id,event_id:event.id});
-      download((event.title||'event').replace(/[^a-z0-9_-]+/gi,'-')+'.ics',data);
+      const built=window.daylightBuildIcs(cal);
+      const name=((cal.name||'calendar').replace(/[^a-z0-9_-]+/gi,'-').replace(/^-+|-+$/g,'')||'calendar')+'.ics';
+      download(name,built.text);
+      toast(built.count?('Exported '+built.count+(built.count===1?' event':' events')+(cal.id==='holidays'?' for '+new Date().getFullYear():'')):'Exported (this calendar has no events yet)');
+    }catch(error){toast('Export failed: '+(error&&error.message||'unexpected error'));}
+  };
+  window.daylightExportEvent=function(event){
+    const calendar=calendarRow(event&&event.cal);
+    if(!calendar)return;
+    try{
+      const built=window.daylightBuildIcs(calendar,event);
+      download(((event.title||'event').replace(/[^a-z0-9_-]+/gi,'-').replace(/^-+|-+$/g,'')||'event')+'.ics',built.text);
       toast('Event exported');
-    }catch(error){toast(error.message||'Unable to export event');}
+    }catch(error){toast('Export failed: '+(error&&error.message||'unexpected error'));}
   };
   /* Item 14: Share = one public, read-only link. Off by default. On/Reset
      mint a new unguessable feed URL (old one dies at once); Off kills it.
