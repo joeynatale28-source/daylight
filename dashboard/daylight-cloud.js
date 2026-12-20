@@ -260,6 +260,17 @@
 
   /* New accounts get ONLY the built-in US Holidays calendar; their first calendar is created in onboarding. */
   var loadedWithRow = false;
+  /* Shelf attachments: a reference to the Shelf file (its id), plus the name/type/size shown in Daylight. No file bytes are copied. */
+  function cleanAttachments(list) {
+    if (!Array.isArray(list)) return undefined;
+    var out = [], seen = Object.create(null);
+    list.forEach(function (a) {
+      if (!a || typeof a !== 'object' || !/^[0-9a-f-]{36}$/i.test(String(a.id || '')) || seen[a.id]) return;
+      seen[a.id] = 1;
+      out.push({ id: String(a.id).toLowerCase(), name: String(a.name || 'File').slice(0, 255), mime: String(a.mime || '').slice(0, 120), size: Number(a.size) > 0 ? Number(a.size) : 0, source: 'shelf' });
+    });
+    return out.length ? out.slice(0, 20) : undefined;
+  }
   function holidaysOnly() { return seedCalendars().filter(function (c) { return c.id === 'holidays'; }); }
   function clearPreviewData() {
     state.events = [];
@@ -371,7 +382,8 @@
           exdates: e.exdates, feedKey: e.feedKey,
           timezone: e.timezone, dtstamp:e.dtstamp, sequence:e.sequence,
           recurrenceId:e.recurrenceId, status:e.status,
-          placeId:e.placeId||null,locationLat:e.locationLat??null,locationLng:e.locationLng??null
+          placeId:e.placeId||null,locationLat:e.locationLat??null,locationLng:e.locationLng??null,
+          attachments: cleanAttachments(e.attachments)
         };
       }).filter(function (ev) {
         /* Old snapshots duplicated built-in holidays as stored event rows.
@@ -460,7 +472,8 @@
           declined:!!e.declined, uid:e.uid, rrule:e.rrule, exdates:e.exdates, feedKey:e.feedKey,
           timezone:e.timezone,dtstamp:e.dtstamp,sequence:e.sequence,
           recurrenceId:e.recurrenceId,status:e.status,
-          placeId:e.placeId||null,locationLat:e.locationLat??null,locationLng:e.locationLng??null };
+          placeId:e.placeId||null,locationLat:e.locationLat??null,locationLng:e.locationLng??null,
+          attachments: cleanAttachments(e.attachments) };
       }),
       tasks: state.tasks.map(function (t) {
         return { id:t.id, title:t.title, desc:t.desc || '', cal:t.cal, due:t.due ? t.due.toISOString() : null,

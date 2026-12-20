@@ -15,6 +15,10 @@
         chevR: '<path d="m9 18 6-6-6-6"/>',
         chevD: '<path d="m6 9 6 6 6-6"/>',
         chevU: '<path d="m18 15-6-6-6 6"/>',
+        folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+        file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+        fileImage: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+        paperclip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
         chevUD: '<path d="m7 9 5-5 5 5"/><path d="m7 15 5 5 5-5"/>',
         plusCircle: '<circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/>',
         x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
@@ -2823,6 +2827,7 @@
         /* the calendar: its own row, below the description and above the reminder (the settled popover order) */
         rows += '<div class="pop-row"><span class="pop-ic">' + icon("calendar", 18) + '</span><span class="pop-main">' + calLine + "</span></div>";
         if (ev.declined) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main">Declined</span></div>';
+        if (window.daylightAttachmentRows) rows += window.daylightAttachmentRows(ev, readOnly);
         if (ev.reminder != null) rows += '<div class="pop-row"><span class="pop-ic">' + icon("bell", 18) + '</span><span class="pop-main">' + esc(fmtReminder(ev.reminder)) + "</span></div>";
         if (readOnly) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main" style="color:var(--muted);font-size:13px">' + (isHolidayEv ? "Read-only — from the US Holidays subscription. This event can\u2019t be edited or deleted; hide the US Holidays calendar to remove it." : "Read-only \u2014 from the " + esc(cal.name) + " subscription. This event can\u2019t be edited or deleted.") + '</span></div>';
         var p;
@@ -2870,6 +2875,7 @@
         markSelected(anchor, cal);
         document.addEventListener("mousedown", popOutside, true);
         wirePopActions(p, ev, occ);
+        if (window.daylightWireAttachments) window.daylightWireAttachments(p, ev);
       }
       function popTopBtns(readOnly) {
         var b = "";
@@ -3049,6 +3055,7 @@
           placeId:src ? (src.placeId||null) : null,
           locationLat:src ? (src.locationLat??null) : null,
           locationLng:src ? (src.locationLng??null) : null,
+          attachments: src && window.daylightCopyAttachments ? window.daylightCopyAttachments(src) : [],
           desc: src ? (src.desc || "") : "",
           dirty: false
         };
@@ -3113,6 +3120,7 @@
         titleIn.addEventListener("input", function () { f.title = titleIn.value; titleIn.classList.remove("err"); dlg.querySelector("#efTitleErr").classList.remove("show"); markDirty(); });
         locIn.addEventListener("input", function () { f.loc = locIn.value; markDirty(); });
         if (window.daylightAttachPlaces) window.daylightAttachPlaces(locIn,f,markDirty);
+        if (window.daylightMountAttachments) window.daylightMountAttachments(locIn.closest(".field"), f, markDirty);
         if (descIn) descIn.addEventListener("input", function () { f.desc = descIn.value; markDirty(); });
         allDayIn.addEventListener("change", function () {
           f.allDay = allDayIn.checked; markDirty();
@@ -3197,6 +3205,7 @@
             src.weekdaysOnly = weekdaysOnly;
             src.title = f.title; src.cal = f.cal; src.allDay = f.allDay; src.start = start; src.end = end; src.repeat = f.repeat; if (!f.repeat) src.rrule = null; src.reminder = f.reminder; src.loc = locIn.value.trim(); src.placeId = f.placeId || null;
             src.locationLat = f.locationLat ?? null; src.locationLng = f.locationLng ?? null;
+            src.attachments = (f.attachments || []).slice();
             src.desc = descIn ? descIn.value.trim() : "";
             src.repeatEnd=f.repeatEnd?f.repeatEnd.toISOString():null;src.accent=f.accent;
             if(src._seriesParentId){
@@ -3209,6 +3218,7 @@
             var created = mkEv(f.title, f.cal, start, end, { allDay: f.allDay, loc: locIn.value.trim(), desc: descIn ? descIn.value.trim() : "", repeat: f.repeat, reminder: f.reminder });
             created.placeId = f.placeId || null; created.locationLat = f.locationLat ?? null;
             created.locationLng = f.locationLng ?? null;
+            created.attachments = (f.attachments || []).slice();
             created.repeatEnd=f.repeatEnd?f.repeatEnd.toISOString():null;created.accent=f.accent;created.weekdaysOnly=weekdaysOnly;
             state.events.push(created);
             daylightExit(bd); renderAll(false); toast("Event created");
