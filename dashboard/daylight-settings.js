@@ -38,12 +38,41 @@
     return n + suffix;
   }
   window.daylightOrdinal = ordinal;
-  /* Birthdays are built into the app now (app.js birthdaysForYear): computed from the profile birthday for every year, never stored. This
-     only clears any stored birthday events an older version saved, so there is never a duplicate. */
+  /* Birthdays are ordinary, deletable events in an ordinary "Birthdays" calendar: one all-day event per year, "<First>'s <Nth> Birthday".
+     They are seeded ONCE per birthday + first name (state.birthdaySeed remembers it), so deleting an event or the whole calendar sticks;
+     changing the birthday or the first name seeds the set again. Clearing the birthday removes the seeded events. */
   window.daylightSyncBirthday = function () {
-    var before = state.events.length;
+    var bd = state.birthday;
+    if (!bd || !/^\d{4}-\d{2}-\d{2}$/.test(bd)) {
+      var had = state.events.some(function (e) { return e.birthday; });
+      if (had) state.events = state.events.filter(function (e) { return !e.birthday; });
+      var hadSeed = !!state.birthdaySeed; state.birthdaySeed = "";
+      return had || hadSeed;
+    }
+    var first = firstNameOf(state.profileName) || "My";
+    var key = bd + "|" + first;
+    if (state.birthdaySeed === key) return false;
+    var p = bd.split("-").map(Number), birthYear = p[0], thisYear = new Date().getFullYear();
+    var cal = state.calendars.filter(function (c) { return String(c.name || "").trim().toLowerCase() === "birthdays" && !c.subscribed && !c.builtin && !c.remoteShareId; })[0];
+    if (!cal) {
+      var id = "birthdays", n = 1;
+      while (state.calendars.some(function (c) { return c.id === id; })) id = "birthdays-" + (++n);
+      cal = { id: id, name: "Birthdays", color: "rose", hidden: false, subscribed: false, shared: false };
+      state.calendars.push(cal);
+    }
     state.events = state.events.filter(function (e) { return !e.birthday; });
-    return state.events.length !== before;
+    var next = state.events.reduce(function (m, e) { return Math.max(m, Number(e.id) || 0); }, Math.max(uid, 100)) + 1;
+    var firstYear = Math.max(birthYear + 1, thisYear + 10 - 99);
+    for (var year = firstYear; year <= thisYear + 10; year++) {
+      var day = p[2];
+      if (p[1] === 2 && day === 29 && new Date(year, 1, 29).getMonth() !== 1) day = 28;   // a leap-day birthday shows on Feb 28 in other years
+      state.events.push({ id: next++, title: (first === "My" ? "My " : first + "'s ") + ordinal(year - birthYear) + " Birthday", cal: cal.id,
+        start: new Date(year, p[1] - 1, day), end: new Date(year, p[1] - 1, day, 23, 59), allDay: true, loc: "", desc: "", repeat: null, repeatEnd: null,
+        reminder: null, uid: "daylight-birthday-" + year, birthday: true });
+    }
+    uid = Math.max(uid, next);
+    state.birthdaySeed = key;
+    return true;
   };
 
   function snapshot() {

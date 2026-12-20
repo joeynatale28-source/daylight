@@ -269,7 +269,7 @@
     state.profileName = 'Account';
     state.firstName = 'Account';
     state.avatarUrl = '';
-    state.birthday = '';
+    state.birthday = ''; state.birthdaySeed = '';
     state.shareColors = {};
     state.customColors = [];
     state.view = 'month';
@@ -426,6 +426,7 @@
     state.avatarUrl = [metadata.avatar_url, settings.avatarUrl].filter(function (u) { return ownsAvatar(u); })[0] || '';
     state.shareColors = settings.shareColors && typeof settings.shareColors === 'object' && !Array.isArray(settings.shareColors) ? settings.shareColors : {};
     state.birthday = typeof settings.birthday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(settings.birthday) ? settings.birthday : '';
+    state.birthdaySeed = typeof settings.birthdaySeed === 'string' ? settings.birthdaySeed : '';
     if (window.daylightSyncBirthday) { try { window.daylightSyncBirthday(); } catch (e) { /* a birthday top-up must never block loading */ } }
     state.customColors = Array.isArray(settings.customColors)
       ? settings.customColors.filter(function (color) { return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color); }).slice(0,30)
@@ -470,7 +471,7 @@
         themeMode:state.themeMode, firstName:state.firstName,
         profileName:state.profileName, sidebarRail:state.sidebarRail,
         reduceMotion:state.reduceMotion, remind15:state.remind15,
-        dailySummary:state.dailySummary, avatarUrl:state.avatarUrl || '', birthday:state.birthday || '', shareColors:state.shareColors || {}, identityOwner:user ? user.id : null,
+        dailySummary:state.dailySummary, avatarUrl:state.avatarUrl || '', birthday:state.birthday || '', birthdaySeed:state.birthdaySeed || '', shareColors:state.shareColors || {}, identityOwner:user ? user.id : null,
         customColors:Array.isArray(state.customColors)?state.customColors.slice(0,30):[]
       }),
       /* No navigation state is persisted (see the restore note):
@@ -589,7 +590,7 @@
       revision = response.data ? Number(response.data.revision) || 0 : 0;
       loadedWithRow = hasRow;
       if (hasRow) readWorkspace(response.data.payload);
-      else { state.calendars = holidaysOnly(); state.defaultCalendarId = null; state.events = []; state.tasks = []; }
+      else { state.calendars = seedCalendars().filter(function (c) { return c.id !== 'life'; }); state.defaultCalendarId = null; state.events = []; state.tasks = []; }
       lastSaved = JSON.stringify(workspace());
       if(hasRow)cacheWorkspace(account.id,response.data.payload,revision);
       loading = false;
