@@ -143,11 +143,6 @@ function formatRetrievedFeature(feature: any, fallback: any) {
 function hasStreetComponents(feature: any) {
   return !!featureParts(feature).houseNumber;
 }
-const distanceMeters = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
-  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
-  return 12742000 * Math.asin(Math.sqrt(h));
-};
 async function mapboxJson(uri: URL, label: string) {
   let response: Response;
   try {
@@ -227,7 +222,7 @@ Deno.serve(async (req: Request) => {
     try {
       trace.resolved = await resolveStreetAddress({ center: [position.lng, position.lat] }, apiKey, trace);
     } catch (failure) {
-      trace.error = failure instanceof Error ? failure.message : String(failure);
+      trace.error = explainMapboxFailure(failure instanceof Error ? failure.message : String(failure));
     }
     return reply(req, trace);
   }
