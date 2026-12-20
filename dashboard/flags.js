@@ -4,7 +4,7 @@
      - sidebar Support heading, Support Center, Admin, Documentation, Help center, sidebar Settings row
      - sharing and invitations (Manage -> Sharing, event Share, the calendar menu's Sharing entry)
      - Add to Subscriptions, iCal/ICS import
-     - Settings: Active sessions, Birthday, Sign-in methods / connected accounts, AI access, Danger Zone
+     - Settings: Active sessions, Birthday, connected accounts, AI access, Danger Zone (Sign-in methods, with Google connect/disconnect, stays visible)
    Everything is hidden, not deleted: components, routes (/dashboard/support, /dashboard/admin), data and the backend are untouched, and nothing
    is disconnected or revoked (sign-in, passkeys and the AI/MCP connection keep working). /privacy and /tos stay reachable by URL. */
 window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL = false;
@@ -14,7 +14,7 @@ window.DAYLIGHT_SHOW_PUBLIC_NAV = window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL;   /* old
   var css = document.createElement("style");
   css.textContent = ".dl-ext-hidden,[data-act=\"share\"],[aria-label=\"Add to Subscriptions\"]{display:none!important}";
   (document.head || document.documentElement).appendChild(css);
-  var TITLES = /^(birthday|active sessions|sign-in methods|connected accounts|import icalendar|delete account|danger zone)/i;
+  var TITLES = /^(birthday|active sessions|connected accounts|import icalendar|delete account|danger zone)/i;
   var queued = false;
   function scrub() {
     queued = false;
