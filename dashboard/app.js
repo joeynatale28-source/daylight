@@ -1999,7 +1999,7 @@
               bar.setAttribute("aria-label",o.ev.title);
               bar.style.left='calc('+(state.weekNumbers?'30px + ':'')+'(100%'+(state.weekNumbers?' - 30px':'')+') * '+sp.first+'/'+dows.length+')';
               bar.style.width='calc((100%'+(state.weekNumbers?' - 30px':'')+') * '+(sp.last-sp.first+1)+'/'+dows.length+' - 2px)';
-              bar.style.top=(34+lane*25)+'px';
+              bar.style.top='calc(var(--m-top,34px) + '+lane+' * var(--m-lane,25px))';
               bar.dataset.lane=String(lane);bar.dataset.first=String(sp.first);bar.dataset.last=String(sp.last);
               bar.addEventListener("mouseenter",function(){viewWrap.querySelectorAll('[data-span-key="'+key+'"]').forEach(function(n){n.classList.add("dl-span-active")})});
               bar.addEventListener("mouseleave",function(){viewWrap.querySelectorAll('[data-span-key="'+key+'"]').forEach(function(n){n.classList.remove("dl-span-active")})});
@@ -2029,52 +2029,63 @@
          into "+N more" too. */
       function fitMonthChipCounts(grid){
         if(!grid||!grid.isConnected)return;
-        var LANE=25,LANE_TOP=34;
         var rows=Array.prototype.slice.call(grid.querySelectorAll(".month-week"));
+        if(!rows.length)return;
+        /* Density follows the real size of the cells, so every desktop window gets chips that fit: roomy cells keep the normal chips,
+           shorter ones get compact chips and tighter lanes, narrow ones drop the time so the title stays readable. */
+        var minRow=Infinity;rows.forEach(function(r){minRow=Math.min(minRow,r.getBoundingClientRect().height);});
+        var firstCell=grid.querySelector(".day-cell"),cellW=firstCell?firstCell.getBoundingClientRect().width:200;
+        var tier=minRow>=132?0:minRow>=108?1:2;
+        var LANE=[25,20,17][tier],LANE_TOP=[34,29,26][tier];
+        grid.style.setProperty("--m-lane",LANE+"px");grid.style.setProperty("--m-top",LANE_TOP+"px");
+        grid.classList.toggle("m-dense1",tier===1);grid.classList.toggle("m-dense2",tier===2);
+        grid.classList.toggle("m-notime",cellW<168||tier===2);
         rows.forEach(function(row){
           var cells=Array.prototype.slice.call(row.querySelectorAll(".day-cell"));
           if(!cells.length)return;
           var rowHeight=row.getBoundingClientRect().height;
           var bars=Array.prototype.slice.call(row.querySelectorAll(".dl-continuous-bar"));
-          bars.forEach(function(bar){bar.hidden=false;});
           var probe=cells[0].querySelector(".more-link"),moreHeight=18;
           if(probe){var wasHidden=probe.hidden;probe.hidden=false;moreHeight=probe.getBoundingClientRect().height||18;probe.hidden=wasHidden;}
-          /* Lanes that fit above one "+N more" line (and at least the date row). */
-          /* keep room for at least one event chip under the multi-day bars, so a busy day never shows only "+N more" */
-          var reserve=row.querySelector(".chip")?34:0;
-          var capacity=Math.max(0,Math.floor((rowHeight-LANE_TOP-moreHeight-6-reserve)/LANE));
-          var foldedByCol=[];
-          bars.forEach(function(bar){
-            if(Number(bar.dataset.lane)<capacity)return;
-            bar.hidden=true;
-            for(var c=Number(bar.dataset.first);c<=Number(bar.dataset.last);c++)foldedByCol[c]=(foldedByCol[c]||0)+1;
-          });
-          var hasWn=row.classList.contains("has-wn");
-          cells.forEach(function(cell,col){
-            var box=cell.querySelector(".cell-events");if(!box)return;
-            var lanes=Number(box.dataset.lanes||0);
-            if(lanes)box.style.paddingTop=Math.min(lanes,capacity)*LANE+"px";
-            var folded=foldedByCol[col]||0;
-            var chips=Array.prototype.slice.call(box.querySelectorAll(".chip")),more=box.querySelector(".more-link");
-            if(!chips.length&&!folded){if(more)more.hidden=true;return;}
-            if(!more){more=document.createElement("button");more.className="more-link";more.hidden=true;
-              (function(date){more.addEventListener("click",function(e){e.stopPropagation();openMoreList(more,date);});})(parseDateKey(cell.dataset.date));
-              box.appendChild(more);}
-            function limit(){var cr=cell.getBoundingClientRect();return cr.top+cell.clientTop+cell.clientHeight-(parseFloat(getComputedStyle(cell).paddingBottom)||0)-1;}
-            function apply(count){
-              chips.forEach(function(chip,i){chip.hidden=i>=count;});
-              var hidden=chips.length-count+folded;
-              more.textContent="+"+hidden+" more";more.hidden=hidden===0;
-            }
-            function overflows(){
-              var edge=limit(),last=null;
-              Array.prototype.slice.call(box.children).forEach(function(k){if(!k.hidden&&k.getClientRects().length)last=k;});
-              return !!last&&last.getBoundingClientRect().bottom>edge+0.5;
-            }
-            var count=chips.length;
-            apply(count);
-            while(count>=0&&overflows()){count--;apply(Math.max(count,0));if(count<0)break;}
-          });
+          var chipH=[24,19,16][tier];
+          var anyChip=!!row.querySelector(".chip");
+          var capacity=Math.max(0,Math.floor((rowHeight-LANE_TOP-moreHeight-6-(anyChip?chipH+8:0))/LANE));
+          function pass(cap){
+            var foldedByCol=[],starved=false;
+            bars.forEach(function(bar){
+              var hide=Number(bar.dataset.lane)>=cap;bar.hidden=hide;
+              if(hide)for(var c=Number(bar.dataset.first);c<=Number(bar.dataset.last);c++)foldedByCol[c]=(foldedByCol[c]||0)+1;
+            });
+            cells.forEach(function(cell,col){
+              var box=cell.querySelector(".cell-events");if(!box)return;
+              var lanes=Number(box.dataset.lanes||0);
+              box.style.paddingTop=lanes?Math.min(lanes,cap)*LANE+"px":"";
+              var folded=foldedByCol[col]||0;
+              var chips=Array.prototype.slice.call(box.querySelectorAll(".chip")),more=box.querySelector(".more-link");
+              if(!chips.length&&!folded){if(more)more.hidden=true;return;}
+              if(!more){more=document.createElement("button");more.className="more-link";more.hidden=true;
+                (function(date){more.addEventListener("click",function(e){e.stopPropagation();openMoreList(more,date);});})(parseDateKey(cell.dataset.date));
+                box.appendChild(more);}
+              function limit(){var cr=cell.getBoundingClientRect();return cr.top+cell.clientTop+cell.clientHeight-(parseFloat(getComputedStyle(cell).paddingBottom)||0)-1;}
+              function apply(count){
+                chips.forEach(function(chip,i){chip.hidden=i>=count;});
+                var hidden=chips.length-count+folded;
+                more.textContent="+"+hidden+" more";more.hidden=hidden===0;
+              }
+              function overflows(){
+                var edge=limit(),last=null;
+                Array.prototype.slice.call(box.children).forEach(function(k){if(!k.hidden&&k.getClientRects().length)last=k;});
+                return !!last&&last.getBoundingClientRect().bottom>edge+0.5;
+              }
+              var count=chips.length;
+              apply(count);
+              while(count>0&&overflows()){count--;apply(count);}
+              if(chips.length&&count===0)starved=true;
+            });
+            return !starved;
+          }
+          /* every day that has events shows at least one: if a day shows none, fold one more multi-day bar into "+N more" and re-check */
+          while(!pass(capacity)&&capacity>0)capacity--;
         });
       }
       function parseDateKey(key){var p=String(key).split("-").map(Number);return new Date(p[0],p[1]-1,p[2]);}
