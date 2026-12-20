@@ -38,42 +38,12 @@
     return n + suffix;
   }
   window.daylightOrdinal = ordinal;
+  /* Birthdays are built into the app now (app.js birthdaysForYear): computed from the profile birthday for every year, never stored. This
+     only clears any stored birthday events an older version saved, so there is never a duplicate. */
   window.daylightSyncBirthday = function () {
-    var existing = state.events.filter(function (e) { return e.birthday; });
-    if (!state.birthday) {
-      if (existing.length) { state.events = state.events.filter(function (e) { return !e.birthday; }); return true; }
-      return false;
-    }
-    var p = state.birthday.split("-").map(Number);
-    var birthYear = p[0], thisYear = new Date().getFullYear();
-    var first = firstNameOf(state.profileName) || "My";
-    var firstYear = Math.max(birthYear + 1, thisYear + 10 - 99);   // never more than 100 yearly events
-    var owned = function (c) { return c && !c.subscribed && !c.builtin && !c.remoteShareId; };
-    var anchor = existing[0] && state.calendars.filter(function (c) { return c.id === existing[0].cal && owned(c); })[0];
-    var cal = anchor || (state.calendars.filter(function (c) { return c.id === state.defaultCalendarId && owned(c); })[0]) || state.calendars.filter(owned)[0];
-    if (!cal) return false;
-    var byYear = {}, changed = false, keepSet = [];
-    existing.forEach(function (e) {
-      var y = e.start instanceof Date ? e.start.getFullYear() : NaN;
-      if (e.repeat || !(y >= firstYear) || byYear[y]) { changed = true; return; }   // legacy repeating event, duplicate, or out of range: rebuilt below
-      byYear[y] = e; keepSet.push(e);
-    });
-    for (var year = firstYear; year <= thisYear + 10; year++) {
-      var day = p[2];
-      if (p[1] === 2 && day === 29 && new Date(year, 1, 29).getMonth() !== 1) day = 28;   // a leap-day birthday shows on Feb 28 in other years
-      var start = new Date(year, p[1] - 1, day), end = new Date(year, p[1] - 1, day, 23, 59);
-      var title = (first === "My" ? "My " : first + "'s ") + ordinal(year - birthYear) + " Birthday";
-      var ev = byYear[year];
-      if (ev) {
-        if (ev.title !== title || +ev.start !== +start || +ev.end !== +end || ev.cal !== cal.id) { ev.title = title; ev.start = start; ev.end = end; ev.cal = cal.id; changed = true; }
-        ev.allDay = true; ev.repeat = null; ev.repeatEnd = null;
-      } else {
-        keepSet.push({ id: ++uid, title: title, cal: cal.id, start: start, end: end, allDay: true, loc: "", desc: "", repeat: null, repeatEnd: null, reminder: null, uid: "daylight-birthday-" + year, birthday: true });
-        changed = true;
-      }
-    }
-    if (changed) state.events = state.events.filter(function (e) { return !e.birthday; }).concat(keepSet);
-    return changed;
+    var before = state.events.length;
+    state.events = state.events.filter(function (e) { return !e.birthday; });
+    return state.events.length !== before;
   };
 
   function snapshot() {

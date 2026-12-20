@@ -436,7 +436,9 @@
         first.setDate(first.getDate() + 3 - ((first.getDay() + 6) % 7));
         return 1 + Math.round(((x - first) / DAY_MS) / 7);
       }
-      function calOf(id) { for (var i = 0; i < state.calendars.length; i++) if (state.calendars[i].id === id) return state.calendars[i]; return state.calendars[0]; }
+      /* Birthdays are built in (like US Holidays): computed from the profile birthday, never stored, never a calendar in the list, never removable. */
+      var BIRTHDAY_CAL = { id: "birthdays", name: "Birthdays", color: "rose", hidden: false, subscribed: true, shared: false, builtin: true, virtual: true };
+      function calOf(id) { if (id === "birthdays") return BIRTHDAY_CAL; for (var i = 0; i < state.calendars.length; i++) if (state.calendars[i].id === id) return state.calendars[i]; return state.calendars[0]; }
       /* A calendar is read-only here when it is a subscription, or when it was shared with you as "View only". */
       function isSubscribed(cal) { return !!(cal && (cal.subscribed || cal.shared || (cal.sharedFrom && cal.sharedFrom.permission !== "edit"))); }
       function isReadOnlyEvent(ev) { return isSubscribed(calOf(ev.cal)); }
@@ -706,6 +708,28 @@
         var key = String(title || "").toLowerCase().replace(/['\u2019.]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
         return HOLIDAY_INFO[key] || "A holiday observed in the United States.";
       }
+      /* Built-in birthdays: one all-day event per year, "<First>'s <Nth> Birthday", for EVERY year from the year after birth onward, in both
+         directions (past and future, no limit), generated for whatever years a view asks about. Source of truth: the birthday saved in the profile. */
+      var BDAY_CACHE = {}, BDAY_KEY = "";
+      function bdayOrdinal(n) { var a = n % 100, b = n % 10; return n + ((a >= 11 && a <= 13) ? "th" : b === 1 ? "st" : b === 2 ? "nd" : b === 3 ? "rd" : "th"); }
+      function birthdaysForYear(y) {
+        var bd = state.birthday;
+        if (!bd || !/^\d{4}-\d{2}-\d{2}$/.test(bd)) return [];
+        var p = bd.split("-").map(Number), age = y - p[0];
+        if (age < 1) return [];
+        var first = (String(state.profileName || "").trim().split(/\s+/)[0]) || "";
+        var key = bd + "|" + first;
+        if (key !== BDAY_KEY) { BDAY_CACHE = {}; BDAY_KEY = key; }
+        if (BDAY_CACHE[y]) return BDAY_CACHE[y];
+        var day = p[2];
+        if (p[1] === 2 && day === 29 && new Date(y, 1, 29).getMonth() !== 1) day = 28;   /* a leap-day birthday shows on Feb 28 in other years */
+        var date = new Date(y, p[1] - 1, day);
+        var list = [{ id: "bday-" + y, uid: "daylight-birthday-" + y, title: (first ? first + "'s " : "My ") + bdayOrdinal(age) + " Birthday", cal: "birthdays",
+          start: sod(date), end: new Date(y, p[1] - 1, day, 23, 59), allDay: true, loc: "", desc: "", repeat: null, reminder: null, declined: false, builtin: true, birthday: true }];
+        BDAY_CACHE[y] = list;
+        return list;
+      }
+      window.daylightBirthdaysForYear = birthdaysForYear;
       function builtinCal() {
         /* There is exactly one authoritative built-in US Holidays calendar. */
         for (var i = 0; i < state.calendars.length; i++)
@@ -722,6 +746,9 @@
               if (ev.start < re && ev.end >= rs) out.push({ ev: ev, start: ev.start, end: ev.end });
             });
           }
+        }
+        for (var by = rs.getFullYear(); by <= re.getFullYear(); by++) {
+          birthdaysForYear(by).forEach(function (ev) { if (ev.start < re && ev.end >= rs) out.push({ ev: ev, start: ev.start, end: ev.end }); });
         }
         return out;
       }
@@ -2788,14 +2815,15 @@
           rows += '<div class="pop-row"><span class="pop-ic">' + icon("pin", 18) + '</span><span class="pop-main">' +
             esc(ev.loc) + '</span></div>';
         }
-        var isHolidayEv = ev.cal === "holidays" || !!ev.builtin;
+        var isBdayEv = ev.cal === "birthdays";
+        var isHolidayEv = (ev.cal === "holidays" || !!ev.builtin) && !isBdayEv;
         if (isHolidayEv && !ev.desc) rows += '<div class="pop-row"><span class="pop-ic">' + icon("alignLeft", 18) + '</span><span class="pop-main pop-desc">' + esc(holidayInfo(ev.title)) + "</span></div>";
         else if (ev.desc) rows += '<div class="pop-row"><span class="pop-ic">' + icon("alignLeft", 18) + '</span><span class="pop-main pop-desc">' + esc(ev.desc) + "</span></div>";
         /* the calendar: its own row, below the description and above the reminder (the settled popover order) */
         rows += '<div class="pop-row"><span class="pop-ic">' + icon("calendar", 18) + '</span><span class="pop-main">' + calLine + "</span></div>";
         if (ev.declined) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main">Declined</span></div>';
         if (ev.reminder != null) rows += '<div class="pop-row"><span class="pop-ic">' + icon("bell", 18) + '</span><span class="pop-main">' + esc(fmtReminder(ev.reminder)) + "</span></div>";
-        if (readOnly) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main" style="color:var(--muted);font-size:13px">' + (isHolidayEv ? "Read-only — from the US Holidays subscription. This event can\u2019t be edited or deleted; hide the US Holidays calendar to remove it." : "Read-only \u2014 from the " + esc(cal.name) + " subscription. This event can\u2019t be edited or deleted.") + '</span></div>';
+        if (readOnly) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main" style="color:var(--muted);font-size:13px">' + (isBdayEv ? "Built in \u2014 made from the birthday in your profile. It can\u2019t be edited or deleted." : isHolidayEv ? "Read-only — from the US Holidays subscription. This event can\u2019t be edited or deleted; hide the US Holidays calendar to remove it." : "Read-only \u2014 from the " + esc(cal.name) + " subscription. This event can\u2019t be edited or deleted.") + '</span></div>';
         var p;
         if (bannerKey) {
           /* Banner layout (Google): illustration across the top, the
