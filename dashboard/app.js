@@ -784,7 +784,7 @@
 
       /* ================= Menus ================= */
       var openMenuEl = null;
-      function closeMenu() { closeDropdown(); if (openMenuEl) { daylightExit(openMenuEl); openMenuEl = null; document.removeEventListener("mousedown", menuOutside, true); document.removeEventListener("click", menuOutside, true); document.removeEventListener("focusin", menuOutside, true); document.removeEventListener("keydown", menuEscape, true); } }
+      function closeMenu() { closeDropdown(); if (openMenuEl) { if (openMenuEl._detach) openMenuEl._detach(); daylightExit(openMenuEl); openMenuEl = null; document.removeEventListener("mousedown", menuOutside, true); document.removeEventListener("click", menuOutside, true); document.removeEventListener("focusin", menuOutside, true); document.removeEventListener("keydown", menuEscape, true); } }
       function menuEscape(e) { if (e.key === "Escape" && openMenuEl) { e.preventDefault(); e.stopPropagation(); closeMenu(); } }
       function menuOutside(e) { if (openMenuEl && !openMenuEl.contains(e.target)) closeMenu(); }
       /* Where a menu goes: inside the dialog it belongs to (never hanging outside it), below its trigger when it fits, otherwise on the side with more
@@ -850,6 +850,31 @@
         else {
           var pl = placeMenuV(m, anchor, function (h) { m.style.maxHeight = h + "px"; m.style.overflowY = "auto"; }, 12);
           top = pl.top;
+        }
+        /* Sidebar menus open ABOVE the clicked item, left-aligned with it (the whole row, not just its small button), and stay attached while the
+           sidebar scrolls or the window resizes. Only when there is no room above (the Create pill sits under the brand) does it flip below. */
+        var sideItem = opts.sidebar === false ? null : (anchor.closest && anchor.closest("#sidebar") ? (anchor.closest(".cal-row,.profile-row,.create-pill,.sidebar-add-rail") || anchor) : null);
+        if (sideItem) {
+          var placeSide = function () {
+            var ir = sideItem.getBoundingClientRect();
+            m.style.maxHeight = ""; m.style.overflowY = "";
+            var h = m.offsetHeight, roomAbove = ir.top - 12, roomBelow = window.innerHeight - ir.bottom - 12, t;
+            if (h <= roomAbove) t = ir.top - h - 4;
+            else if (roomBelow > roomAbove && roomBelow >= Math.min(h, 120)) { t = ir.bottom + 4; if (h > roomBelow) { m.style.maxHeight = roomBelow + "px"; m.style.overflowY = "auto"; } }
+            else { m.style.maxHeight = Math.max(96, roomAbove) + "px"; m.style.overflowY = "auto"; t = Math.max(8, ir.top - m.offsetHeight - 4); }
+            var l = Math.max(8, Math.min(ir.left, window.innerWidth - m.offsetWidth - 8));
+            m.style.left = l + "px"; m.style.top = t + "px";
+            return { l: l, t: t };
+          };
+          var pos = placeSide(); left = pos.l; top = pos.t;
+          var follow = function () {
+            if (openMenuEl !== m) { m._detach && m._detach(); return; }
+            var ar = sideItem.getBoundingClientRect();
+            if (!sideItem.isConnected || ar.bottom < 0 || ar.top > window.innerHeight || (ar.width === 0 && ar.height === 0)) { closeMenu(); return; }
+            placeSide();
+          };
+          window.addEventListener("scroll", follow, true); window.addEventListener("resize", follow);
+          m._detach = function () { window.removeEventListener("scroll", follow, true); window.removeEventListener("resize", follow); m._detach = null; };
         }
         m.style.left = left + "px"; m.style.top = top + "px";
         /* Scale from the trigger: the menu grows out of the point nearest its anchor. */

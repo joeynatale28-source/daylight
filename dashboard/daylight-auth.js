@@ -15,6 +15,7 @@
   css.textContent = [
     ".auth-methods .auth-divider{margin:20px 0 12px}",
     ".auth-methods .auth-social{height:50px;margin-bottom:9px}",
+    ".auth-methods-only .auth-methods{margin-top:26px}",
     ".auth-methods .auth-social:disabled{opacity:.6;cursor:default}",
     ".auth-social .auth-social-ic svg{display:block}",
     ".auth-footer-row{text-align:center;font-size:13.5px;color:var(--auth-muted);margin:22px 0 0}",
@@ -52,8 +53,8 @@
     var m = flash; flash = null;
     return '<div class="auth-msg is-' + m.kind + '" role="' + (m.kind === "error" ? "alert" : "status") + '"><span class="m-ic">' + icon(m.kind === "error" ? "alert" : "check", 16) + "</span><span>" + esc(m.text) + "</span></div>";
   }
-  function methodsHtml(withPasskey) {
-    return '<div class="auth-methods"><div class="auth-divider"><span>or</span></div>' +
+  function methodsHtml(withPasskey, noDivider) {
+    return '<div class="auth-methods">' + (noDivider ? "" : '<div class="auth-divider"><span>or</span></div>') +
       '<button type="button" class="auth-social" id="authGoogle"><span class="auth-social-ic">' + googleGlyph() + "</span><span>Continue with Google</span></button>" +
       (withPasskey && passkeyAvailable() ? '<button type="button" class="auth-social" id="authPasskey"><span class="auth-social-ic">' + icon("key", 18) + "</span><span>Use a passkey</span></button>" : "") +
       "</div>";
@@ -66,6 +67,12 @@
 
   /* ---------------------------------------------------------------- markup */
   buildAuthFormInner = function () {
+    /* Private build (Daylight is one person's calendar): sign-in is Google or a passkey only. No email/password fields, no Create account,
+       no Forgot password. The older email/password/sign-up/reset markup below is kept in the file but can no longer be reached. */
+    if (!window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) {
+      authState.mode = "login";
+      return mark() + '<h1 class="auth-headline is-one-line">Sign in</h1>' + msgHtml() + '<div class="auth-methods-only">' + methodsHtml(true, true) + "</div>";
+    }
     var mode = authState.mode;
     if (mode === "forgot-email") {
       return mark() + '<h1 class="auth-headline is-one-line">Forgot password?</h1>' +

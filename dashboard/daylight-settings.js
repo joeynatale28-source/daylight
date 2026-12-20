@@ -278,7 +278,7 @@
       ["shortcuts", "keyboard", "Shortcuts"],
       ["danger", "alert", "Danger Zone"]
     ];
-    if (!window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) SECS = SECS.filter(function (x) { return x[0] !== "ai" && x[0] !== "danger"; });   /* hidden, not removed (dashboard/flags.js) */
+    if (!window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) SECS = SECS.filter(function (x) { return x[0] !== "danger"; });   /* Danger Zone hidden, not removed (dashboard/flags.js). AI access stays: it is how the MCP connection is seen and revoked. */
     var secEls = {}, railBtns = {}, spyLock = 0, pinned = null;   /* pinned: the section chosen by clicking the nav stays selected until the person scrolls themselves */
     function setActive(id) {
       settingsState.section = id;

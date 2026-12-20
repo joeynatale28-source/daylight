@@ -18,6 +18,8 @@
     var q = keep.toString();
     return q ? "?" + q : "";
   }
+  /* Private build: there is no sign-up. /sign-up goes straight to /login (the page stays in the repo, hidden). */
+  if (route === "sign-up" && !window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL && !window.__DL_NO_ROUTING) { try { location.replace(pageUrl("login") + carry()); } catch (e) {} }
   /* window.__DL_NO_ROUTING is a test hook (the one-page UI smoke drives sign-in and the app on a single document); it is never set in production. */
   window.daylightRoute = {
     route: route,
@@ -25,7 +27,7 @@
     url: pageUrl,
     /* where Supabase should send a visitor back to after a provider / email link: the site root forwards to the right page */
     authReturn: siteRoot,
-    authMode: function () { return route === "sign-up" ? "signup" : "login"; },
+    authMode: function () { return (route === "sign-up" && window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) ? "signup" : "login"; },
     goDashboard: function () { if (route === "dashboard" || window.__DL_NO_ROUTING) return false; location.replace(pageUrl("dashboard") + carry()); return true; },
     goLogin: function () { if (route !== "dashboard" || window.__DL_NO_ROUTING) return false; location.replace(pageUrl("login") + carry()); return true; }
   };
@@ -33,6 +35,7 @@
   if (route !== "dashboard" && typeof transitionAuthTo === "function") {
     var baseTransition = transitionAuthTo;
     transitionAuthTo = function (root, newMode) {
+      if (newMode === "signup" && !window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) newMode = "login";
       if ((newMode === "login" || newMode === "signup") && authState.mode !== newMode) authState.dropPw = true;
       baseTransition.apply(this, arguments);
       try {
