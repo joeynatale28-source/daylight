@@ -784,7 +784,7 @@
 
       /* ================= Menus ================= */
       var openMenuEl = null;
-      function closeMenu() { closeDropdown(); if (openMenuEl) { if (openMenuEl._detach) openMenuEl._detach(); daylightExit(openMenuEl); openMenuEl = null; document.removeEventListener("mousedown", menuOutside, true); document.removeEventListener("click", menuOutside, true); document.removeEventListener("focusin", menuOutside, true); document.removeEventListener("keydown", menuEscape, true); } }
+      function closeMenu() { closeDropdown(); if (openMenuEl) { if (openMenuEl.classList.contains("dl-app-menu")) window.__dlAppMenuClosedAt = Date.now(); if (openMenuEl._detach) openMenuEl._detach(); daylightExit(openMenuEl); openMenuEl = null; document.removeEventListener("mousedown", menuOutside, true); document.removeEventListener("click", menuOutside, true); document.removeEventListener("focusin", menuOutside, true); document.removeEventListener("keydown", menuEscape, true); } }
       function menuEscape(e) { if (e.key === "Escape" && openMenuEl) { e.preventDefault(); e.stopPropagation(); closeMenu(); } }
       function menuOutside(e) { if (openMenuEl && !openMenuEl.contains(e.target)) closeMenu(); }
       /* Where a menu goes: inside the dialog it belongs to (never hanging outside it), below its trigger when it fits, otherwise on the side with more
@@ -1081,6 +1081,10 @@
       /* Public-sounding sidebar entries (Support heading, Support Center, Admin, Documentation, Help center, and the sidebar Settings row they anchor to)
          are hidden for Joey's internal use. Their code, routes (/dashboard/support, /dashboard/admin) and data stay. To bring them back, set this to true. */
       if (typeof window.DAYLIGHT_SHOW_PUBLIC_NAV === "undefined") window.DAYLIGHT_SHOW_PUBLIC_NAV = false;   /* set in dashboard/flags.js */
+      window.DAYLIGHT_APPS = window.DAYLIGHT_APPS || [
+        { id: "daylight", name: "Daylight", icon: "calendar", current: true },
+        { id: "shelf", name: "Shelf", icon: "briefcase", url: "https://joeynatale28-source.github.io/shelf/" }
+      ];
       function renderSidebar() {
         sidebarEl.classList.toggle("rail", state.sidebarRail);
         sidebarEl.innerHTML = "";
@@ -1088,8 +1092,8 @@
           '<div class="brand-row">' +
             '<button type="button" class="brand-home" aria-label="Daylight home" title="Daylight home">' +
               '<span class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="38" height="38"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="38" height="38"></span>' +
-              '<span class="rail-hide brand-text"><span class="brand-name">Daylight</span><span class="brand-sub">Personal calendar</span></span>' +
             '</button>' +
+            '<span class="rail-hide brand-text"><button type="button" class="app-switch" id="appSwitch" aria-haspopup="menu" aria-label="Switch app" title="Switch app"><span class="brand-name">Daylight</span>' + icon("chevUD", 14) + '</button><span class="brand-sub">Personal calendar</span></span>' +
             (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
           "</div>"
         );
@@ -1102,6 +1106,17 @@
           else { /* already on the calendar: home means today, in the view you are using */
             state.cursor = sod(TODAY); state.selected = sod(TODAY); renderAll(false);
           }
+        });
+        /* App switcher: one registry, so a future app (quiz / study) is one more entry. Daylight and Shelf share one Supabase project and one origin
+           (joeynatale28-source.github.io), so the saved session is already there when Shelf opens: no second sign-in. */
+        var switchBtn = brand.querySelector("#appSwitch");
+        if (switchBtn) switchBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          if (Date.now() - (window.__dlAppMenuClosedAt || 0) < 350) return;   /* the press already closed the open menu: a second press on the selector just closes it */
+          var apps = window.DAYLIGHT_APPS || [];
+          openMenu(switchBtn, apps.map(function (a) {
+            return { icon: a.icon, label: a.name, right: a.current ? "check" : undefined, fn: function () { if (!a.current && a.url) window.location.href = a.url; } };
+          }), { className: "dl-app-menu" });
         });
         var collapseButton=brand.querySelector("#collapseBtn");
         if(collapseButton)collapseButton.addEventListener("click", function () {
