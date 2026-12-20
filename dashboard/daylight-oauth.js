@@ -4,7 +4,7 @@
    The AI access pane (connected AIs, activity) lives in daylight-ai-access.js. */
 (function(){
 "use strict";
-const OAUTH_SERVER_URL="https://usihrcucnreecynewgbd.supabase.co/functions/v1/mcp";
+const OAUTH_SERVER_URL="https://__DAYLIGHT_SUPABASE_REF__.supabase.co/functions/v1/mcp";
 window.DAYLIGHT_MCP_URL=OAUTH_SERVER_URL;
 const oauthRoute=/\/oauth\/consent\/?$/.test(location.pathname)||new URLSearchParams(location.search).has("oauth_consent");
 const params=new URLSearchParams(location.search);

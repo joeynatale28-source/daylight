@@ -2,7 +2,7 @@
 // in it. The addresses are not secrets. Answers: 200 "STATUS OK", 503 "STATUS DOWN", or 404 (empty)
 // when the path has no service word. Nothing else is ever returned.
 
-const BASE = "https://usihrcucnreecynewgbd.supabase.co";
+const BASE = Deno.env.get("SUPABASE_URL") ?? "";
 const TIMEOUT_MS = 5000;
 
 async function get(url: string, headers: Record<string, string> = {}): Promise<Response> {

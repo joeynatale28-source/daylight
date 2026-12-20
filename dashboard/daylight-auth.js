@@ -36,8 +36,8 @@
   var base = buildAuthFormInner;
   var baseBind = bindAuthFormInner;
   var baseEnter = enterApp;
-  var SETTINGS_URL = "https://usihrcucnreecynewgbd.supabase.co/auth/v1/settings";
-  var KEY = "sb_publishable_rFlNj3ZOQtyO-CTftzUhwQ_l9dkfFjM";
+  var SETTINGS_URL = "https://__DAYLIGHT_SUPABASE_REF__.supabase.co/auth/v1/settings";
+  var KEY = "__DAYLIGHT_SUPABASE_PUBLISHABLE_KEY__";
   var flash = null;      /* { kind: "error"|"info", text } shown once under the form's fields, then cleared */
   var busy = false;
 
