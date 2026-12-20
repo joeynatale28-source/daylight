@@ -2040,7 +2040,9 @@
           var probe=cells[0].querySelector(".more-link"),moreHeight=18;
           if(probe){var wasHidden=probe.hidden;probe.hidden=false;moreHeight=probe.getBoundingClientRect().height||18;probe.hidden=wasHidden;}
           /* Lanes that fit above one "+N more" line (and at least the date row). */
-          var capacity=Math.max(0,Math.floor((rowHeight-LANE_TOP-moreHeight-6)/LANE));
+          /* keep room for at least one event chip under the multi-day bars, so a busy day never shows only "+N more" */
+          var reserve=row.querySelector(".chip")?34:0;
+          var capacity=Math.max(0,Math.floor((rowHeight-LANE_TOP-moreHeight-6-reserve)/LANE));
           var foldedByCol=[];
           bars.forEach(function(bar){
             if(Number(bar.dataset.lane)<capacity)return;
