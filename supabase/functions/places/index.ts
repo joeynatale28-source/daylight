@@ -14,7 +14,7 @@ const origins = new Set([
 const throttle = new Map<string, { time: number; count: number }>();
 const cache = new Map<string, { time: number; result: unknown }>();
 const MAX_RESULTS = 6;
-const ATTRIBUTION = "© Mapbox © OpenStreetMap";
+const ATTRIBUTION = "Powered by Mapbox";
 /* The token lives only here, as the MAPBOX_ACCESS_TOKEN edge function secret (MAPBOX_API_KEY is accepted as an alias). It is never sent to the browser. */
 const NOT_CONFIGURED = {
   error: "not_configured",
@@ -164,10 +164,10 @@ function suggestUri(query: string, apiKey: string, sessionToken: string, bias?: 
   uri.searchParams.set("access_token", apiKey);
   uri.searchParams.set("session_token", sessionToken);
   uri.searchParams.set("country", "US");
-  uri.searchParams.set("limit", String(MAX_RESULTS + 2));
+  uri.searchParams.set("limit", "10");   // Search Box maximum: more candidates to rank, so business names are not crowded out
   uri.searchParams.set("language", "en");
   uri.searchParams.set("types", "poi,address,place");
-  if (bias) uri.searchParams.set("proximity", bias.lng + "," + bias.lat);
+  if (bias) uri.searchParams.set("proximity", bias.lng + "," + bias.lat);   // businesses rank by distance: the app sends the area of the user's recent event locations
   return uri;
 }
 function retrieveUri(mapboxId: string, apiKey: string, sessionToken: string) {

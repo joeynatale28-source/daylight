@@ -73,7 +73,7 @@ window.daylightAttachPlaces=function(input,draft,dirty){
    button.addEventListener('pointerleave',()=>{if(active===index)highlight(-1,false)});
    list.append(button);
   });
-  const credit=document.createElement('div');credit.className='dl-place-credit';credit.textContent='© Mapbox © OpenStreetMap';list.append(credit);
+  const credit=document.createElement('div');credit.className='dl-place-credit';credit.textContent='Powered by Mapbox';list.append(credit);
   list.hidden=!results.length;input.setAttribute('aria-expanded',String(!!results.length));
  }
  function showLoading(){
@@ -91,7 +91,9 @@ window.daylightAttachPlaces=function(input,draft,dirty){
    showLoading();
    try{
     const body={action:'autocomplete',input:query,language:navigator.language||'en'};
-    const bias=window.daylightLocationBias||input.dataset.positionBias;
+    /* Business names rank by distance: with no explicit bias, search near the most recent event that has a saved place. */
+    const recent=(window.state&&state.events||[]).filter(e=>Number.isFinite(Number(e.locationLat))&&Number.isFinite(Number(e.locationLng))&&e.locationLat!==null&&e.locationLng!==null&&e.start).sort((a,b)=>+new Date(b.start)-+new Date(a.start))[0];
+    const bias=window.daylightLocationBias||input.dataset.positionBias||(recent?{lat:Number(recent.locationLat),lng:Number(recent.locationLng)}:null);
     if(bias&&typeof bias==='object'){
      const lat=Number(bias.lat),lng=Number(bias.lng);
      if(Number.isFinite(lat)&&Math.abs(lat)<=90&&Number.isFinite(lng)&&Math.abs(lng)<=180)body.bias={lat,lng};
