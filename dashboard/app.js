@@ -1810,6 +1810,7 @@
         document.body.classList.toggle("dl-reduce-motion",!!state.reduceMotion);
         refreshToday();
         renderHeader(); renderSidebar(); renderView(animate, dir);
+        if (window.daylightSweepSelection) window.daylightSweepSelection();
       }
 
       /* ================= Views ================= */
@@ -2649,7 +2650,20 @@
         selAnchor = null;
       }
       function closePopMenu() { if (popMenuEl) { daylightExit(popMenuEl); popMenuEl = null; } }
-      function closePopover() { closePopMenu(); clearSelected(); if (popEl) { daylightExit(popEl); popEl = null; document.removeEventListener("mousedown", popOutside, true); } }
+      /* Selection is temporary: whenever no event popover is open, no event keeps a selected/active look. Run on every pointer press and
+         key press, after every render, and when the popover closes, so nothing can stay highlighted until a reload. */
+      function sweepSelection() {
+        if (popEl) return;
+        if (selAnchor) clearSelected();
+        document.querySelectorAll(".ev-selected,.dl-span-selected,.dl-span-active").forEach(function (n) {
+          n.classList.remove("ev-selected", "dl-span-selected", "dl-span-active");
+          if (n.style && /0px 0px 0px 2px/.test(n.style.boxShadow || "")) n.style.boxShadow = "";
+        });
+      }
+      document.addEventListener("pointerdown", function () { setTimeout(sweepSelection, 0); }, true);
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") setTimeout(sweepSelection, 0); }, true);
+      window.daylightSweepSelection = sweepSelection;
+      function closePopover() { var was = selAnchor; closePopMenu(); clearSelected(); if (was && was.blur && document.activeElement === was) was.blur(); if (popEl) { daylightExit(popEl); popEl = null; document.removeEventListener("mousedown", popOutside, true); } }
       function popOutside(e) {
         if (popMenuEl && popMenuEl.contains(e.target)) return;
         if (openMenuEl && openMenuEl.contains(e.target)) return;   /* a menu opened from inside the popover (the Share view's permission menu) */

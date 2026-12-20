@@ -103,12 +103,18 @@ window.daylightAttachPlaces=function(input,draft,dirty){
     const result=await Promise.race([pending,new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),5500))]);
     if(seq!==request||!input.isConnected)return;
     if(result.error&&result.error.context&&window.daylightCloud.noteAuthFailure)window.daylightCloud.noteAuthFailure(result.error.context.status);
-    if(result.error)throw Error('Address search unavailable');
+    if(result.error){
+     let status=result.error.context&&result.error.context.status,detail='';
+     try{const b=await result.error.context.json();detail=b&&(b.message||b.error)||''}catch(e){}
+     const message=status===401?'Address search needs you to be signed in':'Address search failed'+(status?' (HTTP '+status+')':'')+(detail?': '+detail:'');
+     results=[];row(message,'quiet');console.error('Address lookup failed:',message);return;
+    }
     if(result.data?.error==='not_configured'){
-     results=[];row("Address search isn't set up yet",'quiet');return;
+     const message=result.data.message||'Address search is not set up: the MAPBOX_ACCESS_TOKEN secret is missing.';
+     results=[];row(message,'quiet');console.error('Address lookup:',message);return;
     }
     if(result.data?.error){
-     const message=String(result.data.error);
+     const message=String(result.data.message||result.data.error);
      results=[];row(message,'quiet');
      console.error('Mapbox address lookup failed:',message);
      return;
@@ -117,8 +123,9 @@ window.daylightAttachPlaces=function(input,draft,dirty){
     render(query);
     if(!results.length)row('No matching addresses','quiet');
    }catch(error){
-    if(seq===request){results=[];row('Address search is temporarily unavailable','quiet');}
-    console.debug('Address suggestions unavailable');
+    const why=error&&error.message==='timeout'?'Address search timed out':'Address search could not reach the server'+(error&&error.message?': '+error.message:'');
+    if(seq===request){results=[];row(why,'quiet');}
+    console.error('Address lookup failed:',error);
    }
   },250);
  });

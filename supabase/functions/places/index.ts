@@ -15,6 +15,21 @@ const throttle = new Map<string, { time: number; count: number }>();
 const cache = new Map<string, { time: number; result: unknown }>();
 const MAX_RESULTS = 6;
 const ATTRIBUTION = "© Mapbox © OpenStreetMap";
+/* The token lives only here, as the MAPBOX_ACCESS_TOKEN edge function secret (MAPBOX_API_KEY is accepted as an alias). It is never sent to the browser. */
+const NOT_CONFIGURED = {
+  error: "not_configured",
+  message: "Address search is not set up: the MAPBOX_ACCESS_TOKEN secret is missing on the places edge function.",
+};
+/* A Mapbox failure, said plainly, with the real HTTP status. */
+function explainMapboxFailure(raw: string) {
+  const detail = raw.replace(/access_token=[^&\s"']+/g, "access_token=***");   // the token must never reach the browser, even inside an error
+  const status = detail.match(/HTTP (\d{3})/)?.[1];
+  if (status === "401") return "Mapbox rejected the access token (HTTP 401). Check the MAPBOX_ACCESS_TOKEN secret.";
+  if (status === "403") return "Mapbox refused the request (HTTP 403). The MAPBOX_ACCESS_TOKEN may lack the Search scope or a URL restriction blocks it.";
+  if (status === "429") return "Mapbox rate limit reached (HTTP 429). Try again in a moment.";
+  if (status) return "Mapbox error (HTTP " + status + "): " + detail.replace(/^Mapbox [^:]*: /, "").slice(0, 160);
+  return "Could not reach Mapbox: " + detail.slice(0, 160);
+}
 
 function headers(req: Request) {
   const origin = req.headers.get("origin") || "";
@@ -205,7 +220,7 @@ Deno.serve(async (req: Request) => {
   if (body.action === "diagnose") {
     // Support evidence: the raw Mapbox reverse response for one coordinate pair.
     const apiKey = Deno.env.get("MAPBOX_API_KEY") || Deno.env.get("MAPBOX_ACCESS_TOKEN");
-    if (!apiKey) return reply(req, { error: "not_configured" });
+    if (!apiKey) return reply(req, NOT_CONFIGURED);
     const position = validPosition(body.position);
     if (!position) return reply(req, { error: "position required" }, 400);
     const trace: Record<string, unknown> = { position };
@@ -220,7 +235,7 @@ Deno.serve(async (req: Request) => {
   const input = string(body.input, 150).replace(/\s+/g, " ");
   if (input.length < 2) return reply(req, { suggestions: [], attribution: ATTRIBUTION });
   const apiKey = Deno.env.get("MAPBOX_API_KEY") || Deno.env.get("MAPBOX_ACCESS_TOKEN");
-  if (!apiKey) return reply(req, { error: "not_configured" });
+  if (!apiKey) return reply(req, NOT_CONFIGURED);
   const now = Date.now(), bucket = throttle.get(auth.user.id);
   if (!bucket || now - bucket.time >= 60000) throttle.set(auth.user.id, { time: now, count: 1 });
   else if (++bucket.count > 24) return reply(req, { error: "Too many searches" }, 429);
@@ -292,7 +307,8 @@ Deno.serve(async (req: Request) => {
     cache.set(cacheKey, { time: now, result });
     return reply(req, result);
   } catch (failure) {
-    console.error("Daylight Mapbox Search failure:", failure instanceof Error ? failure.message : "unknown");
-    return reply(req, { error: "Address suggestions temporarily unavailable" }, 200);
+    const detail = failure instanceof Error ? failure.message : "unknown";
+    console.error("Daylight Mapbox Search failure:", detail.replace(/access_token=[^&\s"]+/g, "access_token=***"));
+    return reply(req, { error: "mapbox_error", message: explainMapboxFailure(detail) }, 200);
   }
 });
