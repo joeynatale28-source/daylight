@@ -24,7 +24,7 @@
   function write(mode, accent, at) {
     try {
       var host = location.hostname, dom = /(^|\.)joeynatale\.com$/.test(host) ? "; domain=joeynatale.com" : "";
-      document.cookie = NAME + "=" + encodeURIComponent([mode || "system", accent || "", at || Date.now()].join("|")) +
+      document.cookie = NAME + "=" + encodeURIComponent([mode || "system", accent || "", at != null ? at : Date.now()].join("|")) +
         "; path=/; max-age=31536000; samesite=lax" + dom + (location.protocol === "https:" ? "; secure" : "");
     } catch (e) {}
   }
@@ -59,8 +59,9 @@
   function adopt() {
     if (window.settingsState && settingsState.transactionActive) return false;
     var c = read();
-    if (!c) { write(state.themeMode, state.accent, state.lookAt || 1); return false; }
+    if (!c) { write(state.themeMode, state.accent, state.lookAt || 0); return false; }
     if (same(c)) return false;
+    /* a tie goes to the cookie: whichever app you opened first sets the shared look */
     if ((state.lookAt || 0) > c.at) { write(state.themeMode, state.accent, state.lookAt); return false; }
     state.themeMode = c.mode; state.accent = c.accent; state.lookAt = c.at;
     applyTheme();
