@@ -3284,18 +3284,41 @@
         drawSearch();
         inp.focus();
       }
+      var searchOpts = { scope: "all", cal: "", limit: 50 };
+      function hiMatch(text, q) {
+        var t = String(text || ""), i = t.toLowerCase().indexOf(q);
+        if (i < 0 || !q) return esc(t);
+        return esc(t.slice(0, i)) + "<mark>" + esc(t.slice(i, i + q.length)) + "</mark>" + esc(t.slice(i + q.length));
+      }
       function drawSearch() {
         var inp = document.getElementById("palInput");
         if (!inp || !paletteEl) return;
         var results = paletteEl.querySelector("#palResults");
         var q = inp.value.trim().toLowerCase();
         results.innerHTML = "";
+        var pal0 = paletteEl.querySelector(".palette");
+        var fbar = pal0.querySelector(".pal-filters");
+        if (!fbar) {
+          fbar = el('<div class="pal-filters"><div class="dl-view-seg" role="tablist" aria-label="Date range"></div><select class="pal-cal" aria-label="Calendar"></select></div>');
+          [["all", "All"], ["upcoming", "Upcoming"], ["past", "Past"]].forEach(function (x) {
+            var b = el('<button type="button" role="tab" class="dl-view-seg-btn" data-s="' + x[0] + '">' + x[1] + "</button>");
+            b.addEventListener("click", function () { searchOpts.scope = x[0]; searchOpts.limit = 50; drawSearch(); });
+            fbar.firstChild.appendChild(b);
+          });
+          var cs = fbar.querySelector("select");
+          cs.appendChild(new Option("All calendars", ""));
+          state.calendars.forEach(function (c) { cs.appendChild(new Option(c.name, c.id)); });
+          cs.addEventListener("change", function () { searchOpts.cal = cs.value; searchOpts.limit = 50; drawSearch(); });
+          pal0.insertBefore(fbar, pal0.querySelector("#palResults"));
+        }
+        fbar.querySelectorAll("[data-s]").forEach(function (b) { var on = b.getAttribute("data-s") === searchOpts.scope; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+        fbar.querySelector("select").value = searchOpts.cal;
         if (!q) {
           results.appendChild(el('<div class="empty-state" style="padding:26px 18px">' + icon("search", 24) + "<p>Start typing to search your events, tasks and calendars.</p></div>"));
           return;
         }
         var range = occsInRange(dt(2015, 0, 1), dt(2031, 0, 1)).filter(function (o) {
-          return o.ev.title.toLowerCase().indexOf(q) >= 0 || (o.ev.loc || "").toLowerCase().indexOf(q) >= 0;
+          return (!searchOpts.cal || o.ev.cal === searchOpts.cal) && (o.ev.title.toLowerCase().indexOf(q) >= 0 || (o.ev.loc || "").toLowerCase().indexOf(q) >= 0);
         });
         range.sort(function (a, b) { return a.start - b.start; });
         /* One holiday (or one repeating event) is not many results: a series shows its next upcoming occurrence and its most recent past one */
@@ -3338,16 +3361,17 @@
         var todayS = sod(TODAY);
         var upcoming = range.filter(function (o) { return o.start >= todayS; }).sort(function (x, y) { return x.start - y.start; });
         var past = range.filter(function (o) { return o.start < todayS; }).sort(function (x, y) { return y.start - x.start; });
-        var ordered = upcoming.concat(past), total = ordered.length;
+        var ordered = searchOpts.scope === "upcoming" ? upcoming : searchOpts.scope === "past" ? past : upcoming.concat(past), total = ordered.length;
         var selEntry = window.daylightSelect && daylightSelect.entry("search", drawSearch);
         if (selEntry && total) results.appendChild(selEntry);
-        if (total) results.appendChild(el('<div class="pal-group">' + (taskHits.length || calHits.length ? "Events · " : "") + total + (total === 1 ? " result" : " results") + (total > 50 ? " · showing the first 50" : "") + "</div>"));
-        ordered.slice(0, 50).forEach(function (o) {
+        if (total) results.appendChild(el('<div class="pal-group">' + (taskHits.length || calHits.length ? "Events · " : "") + total + (total === 1 ? " result" : " results") + (total > searchOpts.limit ? " · showing " + searchOpts.limit : "") + "</div>"));
+        ordered.slice(0, searchOpts.limit).forEach(function (o) {
           var cal = calOf(o.ev.cal);
           var sub = isAllDayLike(o.ev, o.start, o.end) ? fmtDateShort(o.start) + " · All day" : fmtDateShort(o.start) + " · " + fmtTimeRange(o.start, o.end);
-          if (o.ev.loc) sub += " · " + o.ev.loc;
+          var titleHit = o.ev.title.toLowerCase().indexOf(q) >= 0;
+          if (o.ev.loc) sub += " · " + (titleHit ? "" : "Location match: ") + o.ev.loc;
           sub += " · " + cal.name;
-          var item = el('<button class="pal-item"><span class="pop-dot" style="background:' + dotOf(cal) + ';margin:0"></span><span class="pi-text"><span class="pi-title">' + esc(o.ev.title) + '</span><br><span class="pi-sub">' + esc(sub) + "</span></span>" + icon("chevR", 15) + "</button>");
+          var item = el('<button class="pal-item"><span class="pop-dot" style="background:' + dotOf(cal) + ';margin:0"></span><span class="pi-text"><span class="pi-title">' + hiMatch(o.ev.title, q) + '</span><br><span class="pi-sub">' + esc(sub) + "</span></span>" + icon("chevR", 15) + "</button>");
           item.addEventListener("click", function () {
             closeSearch();
             inp.value = "";
@@ -3360,6 +3384,11 @@
           if (window.daylightSelect) daylightSelect.decorate(item, o.ev, "search");
           results.appendChild(item);
         });
+        if (total > searchOpts.limit) {
+          var more = el('<button type="button" class="btn-ghost pal-more">Show ' + Math.min(50, total - searchOpts.limit) + ' more of ' + (total - searchOpts.limit) + ' remaining</button>');
+          more.addEventListener("click", function () { searchOpts.limit += 50; drawSearch(); });
+          results.appendChild(more);
+        }
         if (taskHits.length) {
           results.appendChild(el('<div class="pal-group">Tasks · ' + taskHits.length + "</div>"));
           taskHits.slice(0, 20).forEach(function (t) {
