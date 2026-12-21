@@ -16,11 +16,11 @@ const FAKE=()=>{
  window.__calls=[];
  const q=(tbl)=>{const st={tbl,f:[]};const api={select(){return api},is(c,v){st.f.push(r=>(r[c]??null)===v);return api},eq(c,v){st.f.push(r=>r[c]===v);return api},
   in(c,v){st.f.push(r=>v.includes(r[c]));return api},ilike(c,p){const needle=p.replace(/%/g,'').toLowerCase();st.f.push(r=>String(r[c]).toLowerCase().includes(needle));return api},order(){return api},limit(){return api},
-  maybeSingle(){const r=files.find(x=>st.f.every(fn=>fn(x)||true)&&x.id===st.id);return Promise.resolve({data:r?{storage_path:'u/'+r.id,name:r.name,trashed_at:null,ready:true}:null,error:null})},
+  maybeSingle(){const r=files.find(x=>st.f.every(fn=>fn(x)||true)&&x.id===st.id);return Promise.resolve({data:r?{storage_path:'u/'+r.id,name:r.name,mime:r.mime,size:r.size,owner:r.owner,trashed_at:null,ready:true}:null,error:null})},
   then(res){const rows=(tbl==='shelf_folders'?folders:tbl==='shelf_albums'?albums:tbl==='shelf_album_photos'?links:files).filter(r=>st.f.every(fn=>fn(r)));window.__calls.push(tbl+':'+rows.length);return Promise.resolve({data:rows,error:null}).then(res)}};
   const e=api.eq;api.eq=(c,v)=>{if(c==='id')st.id=v;return e(c,v)};return api};
  const c=window.daylightCloud.client;
- c.from=q;c.storage={from:()=>({createSignedUrls:(ps)=>Promise.resolve({data:ps.map(p=>({signedUrl:'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2236%22 height=%2236%22><rect width=%2236%22 height=%2236%22 fill=%22%23e8a%22/></svg>',error:null}))}),createSignedUrl:(p)=>Promise.resolve({data:{signedUrl:'https://example.test/signed/'+p},error:null})})};
+ c.from=q;c.storage={from:()=>({createSignedUrls:(ps)=>Promise.resolve({data:ps.map(p=>({signedUrl:'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2236%22 height=%2236%22><rect width=%2236%22 height=%2236%22 fill=%22%23e8a%22/></svg>',error:null}))}),createSignedUrl:(p,t,o)=>{window.__signedOpts=o;const f=files.find(x=>p.endsWith(x.id));const u=f&&f.name.endsWith('.pdf')?'data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iajw8Pj5lbmRvYmoKdHJhaWxlcjw8L1Jvb3QgMSAwIFI+PgolJUVPRgo=':f&&f.mime.startsWith('image/')?'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22600%22 height=%22400%22><rect width=%22600%22 height=%22400%22 fill=%22%2388c%22/></svg>':'data:text/plain;base64,SGVsbG8gZnJvbSBTaGVsZg==';return Promise.resolve({data:{signedUrl:u},error:null})}})};
 };
 for(const theme of ['light','dark']){
  const app=await launch({width:+(process.env.W||1440),height:+(process.env.H||900),theme});const page=app.page;
@@ -75,12 +75,21 @@ for(const theme of ['light','dark']){
   const det=await page.evaluate(()=>[...document.querySelectorAll('.popover .dl-att-item')].map(i=>i.textContent.trim()));
   check(det.length===2,t+'event detail lists the attachments',det);
   if(shots)await page.screenshot({path:`${shots}/detail-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
-  // open one: a fresh signed link is requested
-  const popup=new Promise(r=>page.once('popup',r));
-  await page.click('.popover .dl-att-open');
-  const w=await Promise.race([popup,sleep(2500).then(()=>null)]);
-  check(!!w,t+'clicking an attachment opens it (new tab)');
-  if(w)await w.close();
+  // open: native in-app viewer
+  await page.click('.popover .dl-att-open');await sleep(900);
+  let v=await page.evaluate(()=>({open:!!document.querySelector('.dl-viewer'),name:document.querySelector('.dl-v-name')?.textContent,frame:!!document.querySelector('.dl-v-frame'),dl:!document.querySelector('[data-dl]')?.disabled,sub:document.querySelector('.dl-v-sub')?.textContent}));
+  check(v.open&&v.name==='Swim schedule.pdf'&&v.frame&&v.dl,t+'PDF opens in the in-app viewer with name, preview and Download',v);
+  if(shots)await page.screenshot({path:`${shots}/viewer-pdf-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
+  await page.keyboard.press('ArrowRight');await sleep(900);
+  v=await page.evaluate(()=>({name:document.querySelector('.dl-v-name')?.textContent,img:!!document.querySelector('.dl-v-media img'),sub:document.querySelector('.dl-v-sub')?.textContent}));
+  check(v.name==='Team photo.png'&&v.img&&/2 of 2/.test(v.sub),t+'arrow key moves to the next attachment (image preview)',v);
+  if(shots)await page.screenshot({path:`${shots}/viewer-img-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
+  await page.click('[data-dl]');await sleep(300);
+  check(await page.evaluate(()=>window.__signedOpts&&window.__signedOpts.download==='Team photo.png'),t+'Download asks Shelf for an attachment-named download link');
+  await page.keyboard.press('Escape');await sleep(400);
+  const esc=await page.evaluate(()=>({v:!!document.querySelector('.dl-viewer'),p:!!document.querySelector('.popover')}));check(!esc.v,t+'Escape closes the viewer',esc);
+  // reopen the detail (it closes under the viewer)
+  await page.evaluate(()=>{renderAll();[...document.querySelectorAll('.chip')].find(c=>/ZZ Attach test/.test(c.textContent)).click()});await sleep(500);
   // remove one from the detail: the event keeps the other, nothing else is deleted
   await page.click('.popover .dl-att-item .dl-att-x');await sleep(400);
   const left=await page.evaluate(()=>state.events.find(e=>e.title==='ZZ Attach test').attachments.map(a=>a.name));

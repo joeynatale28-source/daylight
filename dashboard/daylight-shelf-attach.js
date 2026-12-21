@@ -57,24 +57,123 @@
   }
   window.daylightCopyAttachments = function (ev) { return clean(ev && ev.attachments); };
 
-  /* ---------- open a Shelf file (fresh link each time; the file is looked up by id, so a deleted file says so) ---------- */
-  async function openFile(a) {
-    var win = window.open("", "_blank");   /* opened inside the click so it is not blocked; pointed at the file once the link exists */
-    try {
-      var c = client(); await ready();
-      if (!c) throw new Error("not signed in");
-      var q = await c.from("shelf_files").select("storage_path,name,trashed_at,ready").eq("id", a.id).maybeSingle();
-      if (q.error) throw q.error;
-      if (!q.data || q.data.trashed_at || !q.data.ready) throw new Error("gone");
-      var s = await c.storage.from(BUCKET).createSignedUrl(q.data.storage_path, 300);
-      if (s.error || !s.data || !s.data.signedUrl) throw (s.error || new Error("no link"));
-      if (win) { try { win.opener = null; } catch (e) {} win.location.href = s.data.signedUrl; }
-      else window.location.href = s.data.signedUrl;
-    } catch (err) {
-      if (win) win.close();
-      toast(err && err.message === "gone" ? "That file is no longer in Shelf" : "Couldn\u2019t open the file from Shelf");
-    }
+  /* ---------- the in-app viewer: preview inside Daylight, with download / open-in-tab ---------- */
+  var MIME_BY_EXT = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", txt: "text/plain", md: "text/plain", csv: "text/plain", json: "text/plain", log: "text/plain", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav" };
+  function kindOf(name, mime) {
+    var ext = (String(name).split(".").pop() || "").toLowerCase();
+    var m = (mime && mime !== "application/octet-stream" ? mime : MIME_BY_EXT[ext]) || mime || "";
+    if (/^image\/(png|jpe?g|gif|webp|svg\+xml|avif|bmp)$/.test(m)) return { k: "image", m: m };
+    if (m === "application/pdf") return { k: "pdf", m: m };
+    if (/^text\//.test(m) || /^application\/json$/.test(m)) return { k: "text", m: m };
+    if (/^video\/(mp4|webm|quicktime)$/.test(m)) return { k: "video", m: m };
+    if (/^audio\//.test(m)) return { k: "audio", m: m };
+    return { k: "none", m: m };
   }
+  var viewerOpen = null;
+  async function lookup(a) {
+    var c = client(); await ready();
+    if (!c) throw new Error("not signed in");
+    var q = await c.from("shelf_files").select("storage_path,name,mime,size,owner,trashed_at,ready").eq("id", a.id).maybeSingle();
+    if (q.error) throw q.error;
+    if (!q.data || q.data.trashed_at || !q.data.ready) throw new Error("gone");
+    return { c: c, row: q.data };
+  }
+  async function signed(c, path, download) {
+    var s = await c.storage.from(BUCKET).createSignedUrl(path, 300, download ? { download: download } : undefined);
+    if (s.error || !s.data || !s.data.signedUrl) throw (s.error || new Error("no link"));
+    return s.data.signedUrl;
+  }
+  function openViewer(list, index) {
+    list = clean(list); if (!list.length) return;
+    if (viewerOpen) viewerOpen.close();
+    var i = Math.max(0, Math.min(index || 0, list.length - 1)), seq = 0, blobUrl = "", cur = null;
+    var bd = html('<div class="backdrop"></div>');
+    var dlg = html('<div class="dialog dl-viewer" role="dialog" aria-modal="true" aria-label="File viewer" tabindex="-1"></div>');
+    dlg.innerHTML =
+      '<div class="dialog-head dl-v-head"><span class="dl-v-ic"></span><span class="dl-v-title"><span class="dl-v-name"></span><span class="dl-v-sub"></span></span>' +
+      '<span class="dl-v-actions"><button class="icon-btn" data-prev title="Previous" aria-label="Previous attachment">' + icon("chevL", 17) + '</button><button class="icon-btn" data-next title="Next" aria-label="Next attachment">' + icon("chevR", 17) + '</button>' +
+      '<button class="btn-ghost dl-v-btn" data-tab title="Open in a new tab">' + icon("external", 15) + '<span>Open</span></button><button class="btn-primary dl-v-btn" data-dl title="Download">' + icon("download", 15) + '<span>Download</span></button>' +
+      '<button class="icon-btn" data-x title="Close" aria-label="Close">' + icon("x", 17) + "</button></span></div>" +
+      '<div class="dl-v-body"></div>';
+    bd.appendChild(dlg); overlayRoot.appendChild(bd);
+    var nameEl = dlg.querySelector(".dl-v-name"), subEl = dlg.querySelector(".dl-v-sub"), icEl = dlg.querySelector(".dl-v-ic"), body = dlg.querySelector(".dl-v-body");
+    var prev = dlg.querySelector("[data-prev]"), next = dlg.querySelector("[data-next]"), dlBtn = dlg.querySelector("[data-dl]"), tabBtn = dlg.querySelector("[data-tab]");
+    function freeBlob() { if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = ""; } }
+    function close() { freeBlob(); document.removeEventListener("keydown", onKey, true); viewerOpen = null; daylightExit(bd); }
+    function onKey(e) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+      else if (e.key === "ArrowLeft" && list.length > 1 && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) { go(-1); }
+      else if (e.key === "ArrowRight" && list.length > 1 && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) { go(1); }
+    }
+    document.addEventListener("keydown", onKey, true);
+    bd.addEventListener("mousedown", function (e) { if (e.target === bd) close(); });
+    dlg.querySelector("[data-x]").addEventListener("click", close);
+    viewerOpen = { close: close };
+    function go(d) { i = (i + d + list.length) % list.length; show(); }
+    prev.addEventListener("click", function () { go(-1); }); next.addEventListener("click", function () { go(1); });
+    function msg(text, withDl) {
+      body.innerHTML = "";
+      var d = document.createElement("div"); d.className = "dl-v-msg"; d.textContent = text; body.appendChild(d);
+    }
+    dlBtn.addEventListener("click", async function () {
+      if (!cur) return;
+      try {
+        var url = await signed(cur.c, cur.row.storage_path, cur.row.name || list[i].name);
+        var a = document.createElement("a"); a.href = url; a.download = cur.row.name || list[i].name; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
+      } catch (e) { toast("Couldn\u2019t download the file from Shelf"); }
+    });
+    tabBtn.addEventListener("click", async function () {
+      if (!cur) return;
+      var w = window.open("", "_blank");
+      try { var url = await signed(cur.c, cur.row.storage_path); if (w) { try { w.opener = null; } catch (e) {} w.location.href = url; } else window.location.href = url; }
+      catch (e) { if (w) w.close(); toast("Couldn\u2019t open the file from Shelf"); }
+    });
+    async function show() {
+      var my = ++seq, a = list[i]; cur = null; freeBlob();
+      nameEl.textContent = a.name; nameEl.title = a.name; subEl.textContent = [sizeText(a.size), list.length > 1 ? (i + 1) + " of " + list.length : ""].filter(Boolean).join(" \u00b7 ");
+      icEl.innerHTML = icon(iconFor(a), 20);
+      prev.hidden = next.hidden = list.length < 2; dlBtn.disabled = tabBtn.disabled = true;
+      body.innerHTML = '<div class="dl-v-msg">Loading\u2026</div>';
+      try {
+        var L = await lookup(a); if (my !== seq) return;
+        cur = L; dlBtn.disabled = tabBtn.disabled = false;
+        var row = L.row, kd = kindOf(row.name || a.name, row.mime || a.mime);
+        nameEl.textContent = row.name || a.name; if (row.size) subEl.textContent = [sizeText(row.size), list.length > 1 ? (i + 1) + " of " + list.length : ""].filter(Boolean).join(" \u00b7 ");
+        if (kd.k === "none") {
+          var tm = await thumbs([{ id: a.id, owner: row.owner, mime: "image/", name: row.name }]); if (my !== seq) return;
+          body.innerHTML = '<div class="dl-v-card"><div class="dl-v-big"></div><div class="dl-v-cardname"></div><div class="dl-v-cardsub">No preview for this file type. Download it to open it.</div></div>';
+          body.querySelector(".dl-v-cardname").textContent = row.name || a.name;
+          body.querySelector(".dl-v-big").innerHTML = icon(iconFor(a), 40);
+          if (tm[a.id]) { var big = body.querySelector(".dl-v-big"); var im = new Image(); im.onload = function () { big.classList.add("has-thumb"); big.innerHTML = ""; big.appendChild(im); }; im.src = tm[a.id]; }
+          return;
+        }
+        var url = await signed(L.c, row.storage_path); if (my !== seq) return;
+        if (kd.k === "image") {
+          body.innerHTML = '<div class="dl-v-media"><img alt=""></div>'; var img = body.querySelector("img"); img.alt = row.name || a.name;
+          img.onerror = function () { msg("This image couldn\u2019t be previewed. Use Download to open it."); };
+          img.src = url;
+        } else if (kd.k === "video" || kd.k === "audio") {
+          body.innerHTML = '<div class="dl-v-media"><' + kd.k + ' controls preload="metadata"></' + kd.k + '></div>'; body.querySelector(kd.k).src = url;
+        } else {
+          var r = await fetch(url); if (!r.ok) throw new Error("fetch"); if (my !== seq) return;
+          if (kd.k === "text") {
+            var txt = await r.text(); if (my !== seq) return;
+            body.innerHTML = '<pre class="dl-v-text"></pre>'; body.querySelector("pre").textContent = txt.length > 400000 ? txt.slice(0, 400000) + "\n\n\u2026 (preview truncated, download for the full file)" : txt;
+          } else {
+            var blob = await r.blob(); if (my !== seq) return;
+            blobUrl = URL.createObjectURL(new Blob([blob], { type: kd.m }));
+            body.innerHTML = '<iframe class="dl-v-frame" title="Preview"></iframe>'; var fr = body.querySelector("iframe"); function back() { try { if (document.activeElement === fr) { fr.blur(); dlg.focus({ preventScroll: true }); } } catch (e) {} } fr.addEventListener("load", function () { back(); setTimeout(back, 150); setTimeout(back, 600); }); fr.src = blobUrl;
+          }
+        }
+      } catch (err) {
+        if (my !== seq) return;
+        msg(err && err.message === "gone" ? "That file is no longer in Shelf." : "Couldn\u2019t load the file from Shelf. Check your connection and try again.");
+      }
+    }
+    show();
+    setTimeout(function () { var x = dlg.querySelector("[data-x]"); if (x) x.focus(); }, 60);
+  }
+  function openFile(a, list) { var l = clean(list && list.length ? list : [a]); var idx = 0; l.forEach(function (x, n) { if (x.id === a.id) idx = n; }); openViewer(l, idx); }
   window.daylightOpenShelfFile = openFile;
 
   /* ---------- the picker ---------- */
@@ -282,7 +381,7 @@
       var id = item.getAttribute("data-att");
       var att = clean(ev.attachments).filter(function (a) { return a.id === id; })[0];
       if (!att) return;
-      item.querySelector(".dl-att-open").addEventListener("click", function (e) { e.stopPropagation(); openFile(att); });
+      item.querySelector(".dl-att-open").addEventListener("click", function (e) { e.stopPropagation(); openFile(att, clean(ev.attachments)); });
       var x = item.querySelector(".dl-att-x");
       if (x) x.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -318,6 +417,29 @@
     ".dl-att-open:hover{background:var(--hover)}",
     ".dl-att-open:focus-visible{outline:2px solid var(--accent);outline-offset:1px}",
     ".dl-att-open .dl-att-name{font-size:14px}",
+    ".dl-viewer:focus{outline:none}",
+    ".dl-viewer{width:min(1040px,calc(100vw - 32px));height:min(780px,calc(100dvh - 32px));max-height:none}",
+    ".dl-v-head{align-items:center;gap:12px;padding:14px 16px 12px 20px;border-bottom:1px solid var(--line)}",
+    ".dl-v-ic{display:inline-flex;flex:none;color:var(--muted)}",
+    ".dl-v-title{display:flex;flex-direction:column;min-width:0;flex:1}",
+    ".dl-v-name{font-size:15px;font-weight:600;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".dl-v-sub{font-size:12px;color:var(--muted);min-height:15px}",
+    ".dl-v-actions{display:flex;align-items:center;gap:6px;flex:none}",
+    ".dl-v-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px}",
+    ".dl-v-btn[disabled]{opacity:.5}",
+    ".dl-v-body{flex:1;min-height:0;display:flex;background:var(--gray-2,var(--hover));border-radius:0 0 var(--r-xl) var(--r-xl);overflow:hidden}",
+    ".dl-v-msg{margin:auto;color:var(--muted);font-size:14px;padding:24px;text-align:center}",
+    ".dl-v-media{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;min-width:0;min-height:0}",
+    ".dl-v-media img,.dl-v-media video{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}",
+    ".dl-v-media audio{width:min(480px,100%)}",
+    ".dl-v-frame{flex:1;width:100%;border:0;background:#fff}",
+    ".dl-v-text{flex:1;margin:0;padding:20px 24px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text);background:var(--surface)}",
+    ".dl-v-card{margin:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:32px;text-align:center;max-width:380px}",
+    ".dl-v-big{display:flex;align-items:center;justify-content:center;width:88px;height:88px;border-radius:20px;background:var(--surface);border:1px solid var(--line);color:var(--muted);overflow:hidden}",
+    ".dl-v-big img{width:100%;height:100%;object-fit:cover}",
+    ".dl-v-cardname{font-size:15px;font-weight:600;word-break:break-word}",
+    ".dl-v-cardsub{font-size:13px;color:var(--muted)}",
+    "@media (max-width:640px){.dl-v-btn span{display:none}.dl-v-btn{padding:0 10px}.dl-viewer{width:calc(100vw - 16px);height:calc(100dvh - 16px)}}",
     ".dl-shelf-picker{width:min(520px,calc(100vw - 32px))}",
     ".dl-shelf-picker .dialog-body{display:flex;flex-direction:column;gap:10px;min-height:0}",
     ".dl-sp-search{position:relative;display:flex;align-items:center}",
