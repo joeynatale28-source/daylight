@@ -4,6 +4,18 @@
          and window size), otherwise the sidebar structure plus the calendar
          area's loading state. Without a session the sign-in screen renders as
          before. The real render later replaces this in place. */
+      /* The calendar area while it loads: skeleton bars in the shape of the month view (also used by daylight-enhancements.js). */
+      window.__dlLoadingHTML = function () {
+        var h = '<div class="dl-ld-head" aria-hidden="true"><span class="dl-sk" style="width:22px;height:22px;border-radius:50%"></span><span class="dl-sk" style="width:150px;height:18px"></span><span class="dl-sk" style="width:22px;height:22px;border-radius:50%"></span><span class="dl-sk" style="width:84px;height:34px;border-radius:999px;margin-left:12px"></span></div><div class="dl-ld-grid" aria-hidden="true">';
+        for (var d = 0; d < 7; d++) h += '<span class="dl-ld-dow"><i class="dl-sk" style="width:28px;height:9px"></i></span>';
+        for (var c = 0; c < 42; c++) {
+          h += '<span><i class="dl-sk" style="width:16px;height:11px"></i>';
+          if ((c * 7) % 5 < 3) h += '<i class="dl-sk" style="height:18px;width:' + (62 + (c * 13) % 30) + '%"></i>';
+          if ((c * 3) % 4 === 1) h += '<i class="dl-sk" style="height:18px;width:' + (48 + (c * 11) % 36) + '%"></i>';
+          h += "</span>";
+        }
+        return h + "</div>";
+      };
       (function () {
         var boot = window.__dlBoot || {};
         if (!boot.hint) return;
@@ -28,7 +40,7 @@
             var spin = document.createElement("div");
             spin.id = "dlWorkspaceLoading"; spin.setAttribute("role", "status"); spin.setAttribute("aria-label", "Loading calendar");
             spin.dataset.startedAt = String(performance.now());
-            spin.innerHTML = '<span class="dl-loading-spinner" aria-hidden="true"></span>';
+            spin.innerHTML = window.__dlLoadingHTML();
             document.getElementById("main").appendChild(spin);
             document.body.classList.add("dl-canvas-holding");
             window.__dlShellSpinner = true;

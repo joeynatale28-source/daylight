@@ -123,12 +123,12 @@
       '<div class="dl-profile-status" data-security-status role="status" aria-live="polite"></div></div>');
     var status = group.querySelector("[data-security-status]");
     function say(msg, bad) { status.textContent = msg || ""; status.classList.toggle("is-error", !!bad); }
-    /* The account's email: one for Daylight, Shelf and Recall. Supabase emails a link to confirm the change; once it's
+    /* The account's email: one for Daylight and Shelf. Supabase emails a link to confirm the change; once it's
        opened the new address shows in all three apps at once (the shared account profile follows the sign-in email). */
     (function () {
       var r = group.querySelector("[data-email-row]"), sub = r.querySelector("[data-email-sub]");
       var viewBox = r.querySelector("[data-view]"), editBox = r.querySelector("[data-edit]"), input = null;
-      sub.textContent = (email || "Not available") + " · the same in Shelf and Recall";
+      sub.textContent = (email || "Not available") + " · the same in Shelf";
       function back() { if (input) { input.replaceWith(sub); input = null; } viewBox.hidden = false; editBox.hidden = true; r.classList.remove("is-editing"); }
       r.querySelector("[data-change-email]").addEventListener("click", function () {
         input = make('<input class="text-input dl-pk-input" type="email" autocomplete="email" maxlength="200" aria-label="New email" placeholder="New email address">');

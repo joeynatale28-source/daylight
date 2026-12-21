@@ -82,6 +82,8 @@
     get ready() { return !!user && !loading && !conflict; },
     get loading() { return !!loading; },
     save: function () { changesQueued(); },
+    /* Apply an account_profiles row as if it arrived over Realtime (tests use this). Returns true when something visible changed. */
+    applyAccountProfile: function (row) { var c = applyAccountProfile(row, { force: true }); if (c) { renderSidebar(); writeIdentity(); } return c; },
     retry: function () { if (conflict) { location.reload(); return; } clearTimeout(saveTimer); status('Saving…'); saveWorkspace(); },
     /* True when this sign-in found no saved workspace: a brand-new account (drives first-run onboarding). */
     isNewAccount: function () { return !loadedWithRow; },
@@ -139,7 +141,7 @@
     updateProfileMetadata: async function (metadata) {
       var api = window.daylightCloud, activeClient = api.client, activeUser = api.user;
       if (!activeClient || !activeUser) throw new Error('Sign in before updating your profile.');
-      /* Name and photo go to the shared profile (Daylight, Shelf, Recall); anything else stays in user_metadata. */
+      /* Name and photo go to the shared profile (Daylight and Shelf); anything else stays in user_metadata. */
       var rest = Object.assign({}, metadata), f = {};
       if ('full_name' in rest) { if (String(rest.full_name || '').trim()) f.name = rest.full_name; delete rest.full_name; }
       if ('avatar_url' in rest) { if (rest.avatar_url) f.avatar = rest.avatar_url; else f.clearAvatar = true; delete rest.avatar_url; }
@@ -421,6 +423,9 @@
     var settings = payload.settings || {};
     applySettingsSnapshot(settings);
     if (typeof settings.themeMode === 'string' && ['dark','light','system'].indexOf(settings.themeMode) !== -1) state.themeMode = settings.themeMode;
+    /* Accent and when the look last changed: shared with Shelf (daylight-look.js picks the newer of this and the device's cookie). */
+    state.accent = typeof settings.accent === 'string' && /^#[0-9A-Fa-f]{6}$/.test(settings.accent) ? settings.accent.toUpperCase() : '';
+    state.lookAt = typeof settings.lookAt === 'number' ? settings.lookAt : 0;
     /* Identity (name, photo) belongs to the SIGNED-IN account's own record, never to whatever a stored workspace
        happens to carry. The account's record (auth metadata, then its email) is the base; a name saved in the workspace
        is honored only when it is stamped as this account's own, or (older workspaces without a stamp) only when it
@@ -442,7 +447,7 @@
     if (typeof settings.remind15 === 'boolean') state.remind15 = settings.remind15;
     if (typeof settings.dailySummary === 'boolean') state.dailySummary = settings.dailySummary;
     state.avatarUrl = [metadata.avatar_url, settings.avatarUrl].filter(function (u) { return ownsAvatar(u); })[0] || '';
-    /* The shared account profile (Daylight, Shelf, Recall) wins over the copy stored in the workspace. */
+    /* The shared account profile (Daylight and Shelf) wins over the copy stored in the workspace. */
     if (acct && user && acct.id === user.id) {
       if (acct.full_name) { state.profileName = acct.full_name; state.firstName = acct.full_name.split(/\s+/)[0] || 'Account'; }
       state.avatarUrl = ownsAvatar(acct.avatar_url) ? acct.avatar_url : '';
@@ -492,7 +497,7 @@
       }),
       feeds: state.feeds.map(function (f) { return {url:f.url,name:f.name}; }),
       settings: Object.assign({}, settingsSnapshot(), {
-        themeMode:state.themeMode, firstName:state.firstName,
+        themeMode:state.themeMode, accent:state.accent || '', lookAt:state.lookAt || 0, firstName:state.firstName,
         profileName:state.profileName, sidebarRail:state.sidebarRail,
         reduceMotion:state.reduceMotion, remind15:state.remind15,
         dailySummary:state.dailySummary, avatarUrl:state.avatarUrl || '', birthday:state.birthday || '', birthdaySeed:state.birthdaySeed || '', shareColors:state.shareColors || {}, identityOwner:user ? user.id : null,
@@ -579,10 +584,10 @@
     }
   }
 
-  /* ---- One profile for Daylight, Shelf and Recall ---------------------------------------------------------------
+  /* ---- One profile for Daylight and Shelf ---------------------------------------------------------------------
      Name, photo and email live in public.account_profiles on main (one row per account). Daylight reads it when the
      workspace loads, saves through account_profile_save(), and listens to it over Realtime, so a change made in
-     Shelf or Recall shows here at once. It wins over the name/photo copy kept in the workspace settings. If the
+     Shelf shows here at once. It wins over the name/photo copy kept in the workspace settings. If the
      table isn't there (an older database), user_metadata is used as before. */
   var acct = null, acctChannel = null, acctRetry = 0;
   function fetchAccountProfile(id) {
@@ -949,7 +954,7 @@
     var f = {};
     if (updates.full_name) f.name = updates.full_name;
     if ('avatar_url' in updates) { if (updates.avatar_url) f.avatar = updates.avatar_url; else f.clearAvatar = true; }
-    /* The shared profile: Shelf and Recall show the change at once. */
+    /* The shared profile: Shelf shows the change at once. */
     saveAccountProfile(f).then(function () { renderSidebar(); writeIdentity(); }).catch(function (error) {
       console.warn('Profile update failed:', error && error.message || error);
       if (typeof toast === 'function') toast('Couldn’t save your profile. Try again.');

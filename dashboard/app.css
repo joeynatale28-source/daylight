@@ -167,7 +167,17 @@
       /* Calendar-area loading state (critical CSS: it paints with the shell). */
       #main{position:relative}
       body.dl-canvas-holding #headerBand,body.dl-canvas-holding #viewWrap{visibility:hidden}
-      #dlWorkspaceLoading{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:var(--bg);opacity:1;transition:opacity 160ms cubic-bezier(.23,1,.32,1);pointer-events:auto}
+      #dlWorkspaceLoading{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg);opacity:1;transition:opacity 160ms cubic-bezier(.23,1,.32,1);pointer-events:auto;overflow:hidden}
+      /* Loading = skeletons in the calendar's own shape (header, weekday row, six weeks), never a lone spinner. Shelf's loading uses the same bars. */
+      .dl-ld-head{flex:none;height:54px;display:flex;align-items:center;gap:12px;padding:0 28px 0 40px;border-bottom:1px solid var(--line)}
+      .dl-ld-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:34px repeat(6,minmax(0,1fr))}
+      .dl-ld-grid>span{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:9px;min-width:0;overflow:hidden}
+      .dl-ld-grid>span:nth-child(7n){border-right:0}
+      .dl-ld-grid>.dl-ld-dow{padding:12px 12px 0;border-right:0}
+      #dlWorkspaceLoading .dl-sk{display:block;background:var(--hover);border-radius:6px;animation:dlSkPulse 1.2s ease-in-out infinite}
+      @keyframes dlSkPulse{0%,100%{opacity:.55}50%{opacity:1}}
+      @media(prefers-reduced-motion:reduce){#dlWorkspaceLoading .dl-sk{animation:none}}
+      @media(max-width:640px){.dl-ld-head{padding:0 16px}}
       #dlWorkspaceLoading.is-exiting{opacity:0;pointer-events:none}
       #dlWorkspaceLoading .dl-loading-spinner{width:30px;height:30px;box-sizing:border-box;border:3px solid rgba(64,62,58,.18);border-top-color:#57544e;border-radius:50%;animation:dlLoadingSpin 800ms linear infinite}
       [data-theme="dark"] #dlWorkspaceLoading .dl-loading-spinner{border-color:rgba(255,255,255,.22);border-top-color:#fff}
@@ -1151,7 +1161,8 @@
       .pal-item .pi-sub { line-height: 1.45; }
 
       /* ---------- Toasts ---------- */
-      #toastRoot { position: fixed; right: 18px; bottom: 18px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+      /* Toasts sit at the bottom center of the window (not the calendar pane), as in Shelf. */
+      #toastRoot { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 1000; display: flex; flex-direction: column; gap: 8px; align-items: center; width: max-content; max-width: calc(100vw - 32px); }
       .toast {
         background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
         padding: 11px 14px; font-size: 14px; display: flex; align-items: center; gap: 12px;
@@ -1297,7 +1308,7 @@
         .theme-cards { grid-template-columns: 1fr; }
         .form-grid { grid-template-columns: 1fr; }
         /* Toasts stretch */
-        #toastRoot { left: 12px; right: 12px; bottom: 12px; align-items: stretch; }
+        #toastRoot { left: 12px; right: 12px; bottom: 12px; transform: none; width: auto; max-width: none; align-items: stretch; }
         .toast { width: 100%; max-width: none; }
         .btn-primary { padding: 0 11px; }
       }

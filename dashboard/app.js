@@ -141,7 +141,7 @@
         prevView: null,
         cursor: new Date(BOOT_TODAY),
         selected: new Date(BOOT_TODAY),
-        themeMode: "system",
+        themeMode: (["system", "light", "dark"].indexOf(window.__dlBootMode) !== -1 ? window.__dlBootMode : "system"), accent: "", lookAt: 0,
         /* No account's identity is ever baked in: these are neutral until the signed-in account's own record is loaded. */
         firstName: "Account",
         profileName: "Account",
@@ -1239,6 +1239,9 @@
             { head: { name: state.profileName, email: who, avatar: state.avatarUrl } },
             { sep: true },
             { id: "settings", icon: "settings", label: "Settings", fn: function () { closeDrawer(); openSettings("profile"); } },
+            /* Joey's other app: a plain link (no app switcher). Opens Shelf in a new tab. */
+            { id: "shelf", icon: "folder", label: "Open Shelf", right: "external", title: "drive.joeynatale.com", fn: function () { closeDrawer(); window.open("https://drive.joeynatale.com/", "_blank", "noopener"); } },
+            { sep: true },
             { id: "logout", icon: "logout", label: "Log out", danger: true, fn: function () { closeDrawer(); logOut(); } }
           ], { above: true, beside: true, matchWidth: false, className: "dl-account-menu" });
           profileRow.setAttribute("aria-expanded", "true");
@@ -4477,6 +4480,7 @@
           captureAuthInputs(root);
           state.themeMode = effectiveTheme() === "dark" ? "light" : "dark";
           applyTheme();
+          if (window.daylightLook) daylightLook.remember();
           var dk = effectiveTheme() === "dark";
           this.innerHTML = icon(dk ? "sun" : "moon", 17);
           this.title = dk ? "Switch to light theme" : "Switch to dark theme";
