@@ -2813,6 +2813,7 @@
         rows += '<div class="pop-row"><span class="pop-ic">' + icon("calendar", 18) + '</span><span class="pop-main">' + calLine + "</span></div>";
         if (ev.declined) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main">Declined</span></div>';
         if (window.daylightAttachmentRows) rows += window.daylightAttachmentRows(ev, readOnly);
+        if (window.daylightRecallRows) rows += window.daylightRecallRows(ev, cal);
         if (ev.reminder != null) rows += '<div class="pop-row"><span class="pop-ic">' + icon("bell", 18) + '</span><span class="pop-main">' + esc(fmtReminder(ev.reminder)) + "</span></div>";
         if (readOnly) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main" style="color:var(--muted);font-size:13px">' + (isHolidayEv ? "Read-only — from the US Holidays subscription. This event can\u2019t be edited or deleted; hide the US Holidays calendar to remove it." : "Read-only \u2014 from the " + esc(cal.name) + " subscription. This event can\u2019t be edited or deleted.") + '</span></div>';
         var p;
