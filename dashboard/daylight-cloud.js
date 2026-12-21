@@ -267,7 +267,7 @@
     list.forEach(function (a) {
       if (!a || typeof a !== 'object' || !/^[0-9a-f-]{36}$/i.test(String(a.id || '')) || seen[a.id]) return;
       seen[a.id] = 1;
-      out.push({ id: String(a.id).toLowerCase(), name: String(a.name || 'File').slice(0, 255), mime: String(a.mime || '').slice(0, 120), size: Number(a.size) > 0 ? Number(a.size) : 0, source: 'shelf' });
+      out.push({ id: String(a.id).toLowerCase(), name: String(a.name || 'File').slice(0, 255), mime: String(a.mime || '').slice(0, 120), size: Number(a.size) > 0 ? Number(a.size) : 0, owner: /^[0-9a-f-]{36}$/i.test(String(a.owner || '')) ? String(a.owner).toLowerCase() : '', source: 'shelf' });
     });
     return out.length ? out.slice(0, 20) : undefined;
   }

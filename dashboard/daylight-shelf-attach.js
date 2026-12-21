@@ -27,9 +27,33 @@
   function clean(list) {
     var out = [];
     (Array.isArray(list) ? list : []).forEach(function (a) {
-      if (a && /^[0-9a-f-]{36}$/i.test(String(a.id || ""))) out.push({ id: String(a.id).toLowerCase(), name: String(a.name || "File"), mime: String(a.mime || ""), size: Number(a.size) || 0, source: "shelf" });
+      if (a && /^[0-9a-f-]{36}$/i.test(String(a.id || ""))) out.push({ id: String(a.id).toLowerCase(), name: String(a.name || "File"), mime: String(a.mime || ""), size: Number(a.size) || 0, owner: /^[0-9a-f-]{36}$/i.test(String(a.owner || "")) ? String(a.owner).toLowerCase() : "", source: "shelf" });
     });
     return out;
+  }
+  /* Thumbnails come from Shelf's own thumbnail bucket (owner/id.webp), as signed links; a missing thumbnail just keeps the icon. */
+  async function thumbs(items) {
+    var c = client(), map = {};
+    var want = items.filter(function (x) { return x.owner && (/^image\//.test(x.mime || "") || /\.(png|jpe?g|gif|webp|heic)$/i.test(x.name || "")); });
+    if (!c || !want.length) return map;
+    try {
+      var r = await c.storage.from("shelf-thumbs").createSignedUrls(want.map(function (x) { return x.owner + "/" + x.id + ".webp"; }), 600);
+      (r.data || []).forEach(function (d, i) { if (d && d.signedUrl && !d.error) map[want[i].id] = d.signedUrl; });
+    } catch (e) {}
+    return map;
+  }
+  function putThumb(host, url) {
+    if (!host || !url) return;
+    var img = new Image(); img.alt = ""; img.decoding = "async";
+    img.onload = function () { host.classList.add("has-thumb"); host.innerHTML = ""; host.appendChild(img); };
+    img.src = url;
+  }
+  /* fills the icon slot of each row/chip with its thumbnail when Shelf has one */
+  function applyThumbs(root, sel, atts) {
+    thumbs(atts).then(function (m) {
+      var rows = root.querySelectorAll(sel);
+      for (var i = 0; i < rows.length; i++) { var a = atts[i]; if (a && m[a.id]) putThumb(rows[i].querySelector(".dl-att-ic"), m[a.id]); }
+    });
   }
   window.daylightCopyAttachments = function (ev) { return clean(ev && ev.attachments); };
 
@@ -62,7 +86,7 @@
     var already = {};
     clean(opts.selected).forEach(function (a) { already[a.id] = true; });
     var crumbs = [{ id: null, name: "Shelf Drive" }];   /* the folder trail */
-    var query = "", lib = "drive";
+    var query = "", lib = "drive", albumsMode = false;
     var seq = 0, timer = 0;
 
     var bd = html('<div class="backdrop"></div>');
@@ -70,7 +94,7 @@
     dlg.innerHTML =
       '<div class="dialog-head"><span class="dialog-title">Attach from Shelf</span><button class="icon-btn" data-x title="Close" aria-label="Close">' + icon("x", 17) + "</button></div>" +
       '<div class="dialog-body">' +
-        '<div class="dl-sp-tabs" role="tablist"><button type="button" role="tab" class="dl-sp-tab is-on" data-lib="drive" aria-selected="true">Drive</button><button type="button" role="tab" class="dl-sp-tab" data-lib="photos" aria-selected="false">Photos</button></div>' +
+        '<div class="dl-sp-tabs" role="tablist"><button type="button" role="tab" class="dl-sp-tab is-on" data-lib="drive" aria-selected="true">Drive</button><button type="button" role="tab" class="dl-sp-tab" data-lib="photos" aria-selected="false">Photos</button><button type="button" role="tab" class="dl-sp-tab" data-lib="albums" aria-selected="false">Albums</button></div>' +
         '<div class="dl-sp-search">' + icon("search", 16) + '<input class="text-input" type="search" placeholder="Search Shelf" aria-label="Search Shelf files" autocomplete="off"></div>' +
         '<div class="dl-sp-trail" aria-label="Folder"></div>' +
         '<div class="dl-sp-list" role="listbox" aria-multiselectable="true"></div>' +
@@ -109,27 +133,27 @@
     function note(text) { list.innerHTML = ""; var d = document.createElement("div"); d.className = "dl-sp-note"; d.textContent = text; list.appendChild(d); }
 
     function row(kind, item) {
-      var isFolder = kind === "folder";
+      var isFolder = kind === "folder" || kind === "album";
       var on = !isFolder && (picked[item.id] || already[item.id]);
       var b = html('<button type="button" class="dl-sp-row' + (isFolder ? " is-folder" : "") + (on ? " is-on" : "") + '" role="' + (isFolder ? "button" : "option") + '"' + (isFolder ? "" : ' aria-selected="' + (!!on) + '"') + (already[item.id] ? " disabled" : "") + ">" +
-        '<span class="dl-sp-ic">' + icon(isFolder ? "folder" : iconFor(item), 18) + "</span>" +
+        '<span class="dl-sp-ic">' + icon(kind === "album" ? "fileImage" : isFolder ? "folder" : iconFor(item), 18) + "</span>" +
         '<span class="dl-sp-name"></span>' +
-        (isFolder ? '<span class="dl-sp-meta">' + icon("chevR", 15) + "</span>" : '<span class="dl-sp-meta">' + (already[item.id] ? "Attached" : sizeText(item.size)) + '</span><span class="dl-sp-check" aria-hidden="true">' + icon("check", 14) + "</span>") +
+        (isFolder ? '<span class="dl-sp-meta">' + (kind === "album" ? (item.count + (item.count === 1 ? " photo" : " photos")) + " " : "") + icon("chevR", 15) + "</span>" : '<span class="dl-sp-meta">' + (already[item.id] ? "Attached" : sizeText(item.size)) + '</span><span class="dl-sp-check" aria-hidden="true">' + icon("check", 14) + "</span>") +
         "</button>");
       b.querySelector(".dl-sp-name").textContent = item.name;
       b.title = item.name;
       b.addEventListener("click", function () {
-        if (isFolder) { query = ""; input.value = ""; crumbs.push({ id: item.id, name: item.name }); load(); return; }
+        if (isFolder) { query = ""; input.value = ""; crumbs.push({ id: item.id, name: item.name, album: kind === "album" }); load(); return; }
         if (already[item.id]) return;
         if (picked[item.id]) { delete picked[item.id]; b.classList.remove("is-on"); b.setAttribute("aria-selected", "false"); }
-        else { picked[item.id] = { id: item.id, name: item.name, mime: item.mime || "", size: Number(item.size) || 0, source: "shelf" }; b.classList.add("is-on"); b.setAttribute("aria-selected", "true"); }
+        else { picked[item.id] = { id: item.id, name: item.name, mime: item.mime || "", size: Number(item.size) || 0, owner: item.owner || "", source: "shelf" }; b.classList.add("is-on"); b.setAttribute("aria-selected", "true"); }
         updateFoot();
       });
       return b;
     }
     function drawTrail() {
       trail.innerHTML = "";
-      if (query || lib === "photos") { var s = document.createElement("span"); s.className = "dl-sp-crumb is-here"; s.textContent = query ? "Search results" : "All photos"; trail.appendChild(s); return; }
+      if ((query && lib !== "albums") || lib === "photos") { var s = document.createElement("span"); s.className = "dl-sp-crumb is-here"; s.textContent = query ? "Search results" : "All photos"; trail.appendChild(s); return; }
       crumbs.forEach(function (c, i) {
         var last = i === crumbs.length - 1;
         var b = document.createElement(last ? "span" : "button");
@@ -146,27 +170,47 @@
       try {
         var c = client(); await ready();
         if (!c) throw new Error("not signed in");
-        var folderId = crumbs[crumbs.length - 1].id, folders = [], files = [];
-        var fq = c.from("shelf_folders").select("id,name").is("trashed_at", null);
-        var lq = c.from("shelf_files").select("id,name,mime,size,folder_id").is("trashed_at", null).eq("ready", true).eq("library", lib);
-        if (query) {
-          var like = "%" + query.replace(/[%_\\]/g, function (m) { return "\\" + m; }) + "%";
-          fq = fq.ilike("name", like); lq = lq.ilike("name", like);
-        } else if (lib === "photos") {
-          /* photos are a flat library: no folders */
+        var folderId = crumbs[crumbs.length - 1].id, inAlbum = !!crumbs[crumbs.length - 1].album;
+        var like = query ? "%" + query.replace(/[%_\\]/g, function (m) { return "\\" + m; }) + "%" : "";
+        var cols = "id,name,mime,size,folder_id,owner", folders = [], files = [], kindOfFolder = "folder";
+        function chk(r) { if (r.error) throw r.error; return r.data || []; }
+        if (lib === "albums") {
+          kindOfFolder = "album";
+          if (!inAlbum) {
+            var al = chk(await c.from("shelf_albums").select("id,name").order("name").limit(200));
+            var links = chk(await c.from("shelf_album_photos").select("album_id,file_id").limit(5000));
+            var cnt = {}; links.forEach(function (l) { cnt[l.album_id] = (cnt[l.album_id] || 0) + 1; });
+            folders = al.filter(function (a) { return !like || a.name.toLowerCase().indexOf(query.toLowerCase()) >= 0; }).map(function (a) { return { id: a.id, name: a.name, count: cnt[a.id] || 0 }; });
+          } else {
+            var ids = chk(await c.from("shelf_album_photos").select("file_id").eq("album_id", folderId).limit(1000)).map(function (l) { return l.file_id; });
+            if (ids.length) {
+              var fq2 = c.from("shelf_files").select(cols).is("trashed_at", null).eq("ready", true).in("id", ids);
+              if (like) fq2 = fq2.ilike("name", like);
+              files = chk(await fq2.order("name").limit(300));
+            }
+          }
         } else {
-          fq = folderId ? fq.eq("parent_id", folderId) : fq.is("parent_id", null);
-          lq = folderId ? lq.eq("folder_id", folderId) : lq.is("folder_id", null);
+          var fq = c.from("shelf_folders").select("id,name").is("trashed_at", null);
+          var lq = c.from("shelf_files").select(cols).is("trashed_at", null).eq("ready", true).eq("library", lib);
+          if (query) { fq = fq.ilike("name", like); lq = lq.ilike("name", like); }
+          else if (lib === "drive") {
+            fq = folderId ? fq.eq("parent_id", folderId) : fq.is("parent_id", null);
+            lq = folderId ? lq.eq("folder_id", folderId) : lq.is("folder_id", null);
+          }
+          var res = await Promise.all([fq.order("name").limit(100), lq.order("name").limit(300)]);
+          folders = lib === "photos" ? [] : chk(res[0]); files = chk(res[1]);
         }
-        var res = await Promise.all([fq.order("name").limit(100), lq.order("name").limit(200)]);
         if (my !== seq) return;
-        if (res[0].error) throw res[0].error;
-        if (res[1].error) throw res[1].error;
-        folders = lib === "photos" ? [] : (res[0].data || []); files = res[1].data || [];
         list.innerHTML = "";
-        if (!folders.length && !files.length) { note(query ? "No Shelf files match \u201c" + query + "\u201d" : (lib === "photos" ? "No photos in Shelf" : "This folder is empty")); return; }
-        folders.forEach(function (f) { list.appendChild(row("folder", f)); });
-        files.forEach(function (f) { list.appendChild(row("file", f)); });
+        if (!folders.length && !files.length) { note(query ? "No Shelf files match \u201c" + query + "\u201d" : lib === "photos" ? "No photos in Shelf" : lib === "albums" && !inAlbum ? "No albums in Shelf" : "This folder is empty"); return; }
+        folders.forEach(function (f) { list.appendChild(row(kindOfFolder, f)); });
+        var rowsByFile = {};
+        files.forEach(function (f) { var r = row("file", f); rowsByFile[f.id] = r; list.appendChild(r); });
+        if (lib !== "drive" || files.some(function (f) { return /^image\//.test(f.mime || ""); })) {
+          var m = await thumbs(files);
+          if (my !== seq) return;
+          Object.keys(m).forEach(function (id) { var r = rowsByFile[id]; if (r) putThumb(r.querySelector(".dl-sp-ic"), m[id]); });
+        }
       } catch (err) {
         if (my !== seq) return;
         note("Couldn\u2019t load your Shelf files. Check your connection and try again.");
@@ -176,7 +220,7 @@
     dlg.querySelectorAll(".dl-sp-tab").forEach(function (t) {
       t.addEventListener("click", function () {
         if (lib === t.dataset.lib) return;
-        lib = t.dataset.lib; crumbs = [{ id: null, name: lib === "photos" ? "Shelf Photos" : "Shelf Drive" }];
+        lib = t.dataset.lib; crumbs = [{ id: null, name: lib === "photos" ? "Shelf Photos" : lib === "albums" ? "Shelf Albums" : "Shelf Drive" }]; query = ""; input.value = "";
         dlg.querySelectorAll(".dl-sp-tab").forEach(function (o) { var on = o === t; o.classList.toggle("is-on", on); o.setAttribute("aria-selected", on); });
         load();
       });
@@ -208,6 +252,7 @@
         listEl.appendChild(chip);
       });
       listEl.hidden = !f.attachments.length;
+      applyThumbs(listEl, ".dl-att-chip", f.attachments);
     }
     addBtn.addEventListener("click", function () {
       window.daylightShelfPicker({
@@ -232,6 +277,7 @@
     }).join("") + "</span></div>";
   };
   window.daylightWireAttachments = function (pop, ev) {
+    applyThumbs(pop, ".dl-att-item", clean(ev.attachments));
     pop.querySelectorAll(".dl-att-item").forEach(function (item) {
       var id = item.getAttribute("data-att");
       var att = clean(ev.attachments).filter(function (a) { return a.id === id; })[0];
@@ -286,14 +332,17 @@
     "button.dl-sp-crumb:hover{background:var(--hover);color:var(--text)}",
     ".dl-sp-crumb.is-here{padding:2px 6px;color:var(--text);font-weight:600}",
     ".dl-sp-sep{display:inline-flex;color:var(--faint,var(--muted))}",
-    ".dl-sp-list{display:flex;flex-direction:column;gap:2px;height:300px;overflow-y:auto;margin:0 -6px;padding:0 6px}",
+    ".dl-sp-list{display:flex;flex-direction:column;gap:2px;height:clamp(150px,calc(100vh - 380px),340px);overflow-y:auto;margin:0 -6px;padding:0 6px}",
     ".dl-sp-note{padding:36px 12px;text-align:center;color:var(--muted);font-size:13.5px}",
     ".dl-sp-row{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:6px 10px;border-radius:var(--r-md,10px);text-align:left;color:var(--text);cursor:pointer;transition:background 120ms var(--ease-out)}",
     ".dl-sp-row:hover{background:var(--hover)}",
     ".dl-sp-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}",
     ".dl-sp-row[disabled]{opacity:.55;cursor:default}",
     ".dl-sp-row.is-on{background:color-mix(in srgb,var(--accent) 12%,transparent)}",
-    ".dl-sp-ic{display:inline-flex;flex:none;color:var(--muted)}",
+    ".dl-sp-ic,.dl-att-ic{display:inline-flex;flex:none;align-items:center;justify-content:center;color:var(--muted)}",
+    ".dl-sp-ic.has-thumb{width:36px;height:36px;border-radius:8px;overflow:hidden;background:var(--hover)}",
+    ".dl-att-ic.has-thumb{width:28px;height:28px;border-radius:8px;overflow:hidden;background:var(--hover)}",
+    ".dl-sp-ic.has-thumb img,.dl-att-ic.has-thumb img{width:100%;height:100%;object-fit:cover;display:block}",
     ".dl-sp-row.is-folder .dl-sp-ic{color:var(--accent)}",
     ".dl-sp-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}",
     ".dl-sp-meta{flex:none;display:inline-flex;color:var(--muted);font-size:12px}",

@@ -11,17 +11,19 @@ const FAKE=()=>{
   {id:'33333333-3333-4333-8333-333333333333',name:'Syllabus.docx',mime:'application/octet-stream',size:54000,folder_id:'f1'},
   {id:'44444444-4444-4444-8444-444444444444',name:'Loose note.txt',mime:'text/plain',size:900,folder_id:null},
   {id:'55555555-5555-4555-8555-555555555555',name:'IMG_0001.jpg',mime:'image/jpeg',size:3100000,folder_id:null,library:'photos'}].map(r=>({...r,trashed_at:null,ready:true,library:r.library||'drive'}));
+ const OWN='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';files.forEach(f=>f.owner=OWN);
+ const albums=[{id:'al1',name:'Summer 2026'}],links=[{album_id:'al1',file_id:'55555555-5555-4555-8555-555555555555'}];
  window.__calls=[];
  const q=(tbl)=>{const st={tbl,f:[]};const api={select(){return api},is(c,v){st.f.push(r=>(r[c]??null)===v);return api},eq(c,v){st.f.push(r=>r[c]===v);return api},
-  ilike(c,p){const needle=p.replace(/%/g,'').toLowerCase();st.f.push(r=>String(r[c]).toLowerCase().includes(needle));return api},order(){return api},limit(){return api},
+  in(c,v){st.f.push(r=>v.includes(r[c]));return api},ilike(c,p){const needle=p.replace(/%/g,'').toLowerCase();st.f.push(r=>String(r[c]).toLowerCase().includes(needle));return api},order(){return api},limit(){return api},
   maybeSingle(){const r=files.find(x=>st.f.every(fn=>fn(x)||true)&&x.id===st.id);return Promise.resolve({data:r?{storage_path:'u/'+r.id,name:r.name,trashed_at:null,ready:true}:null,error:null})},
-  then(res){const rows=(tbl==='shelf_folders'?folders:files).filter(r=>st.f.every(fn=>fn(r)));window.__calls.push(tbl+':'+rows.length);return Promise.resolve({data:rows,error:null}).then(res)}};
+  then(res){const rows=(tbl==='shelf_folders'?folders:tbl==='shelf_albums'?albums:tbl==='shelf_album_photos'?links:files).filter(r=>st.f.every(fn=>fn(r)));window.__calls.push(tbl+':'+rows.length);return Promise.resolve({data:rows,error:null}).then(res)}};
   const e=api.eq;api.eq=(c,v)=>{if(c==='id')st.id=v;return e(c,v)};return api};
  const c=window.daylightCloud.client;
- c.from=q;c.storage={from:()=>({createSignedUrl:(p)=>Promise.resolve({data:{signedUrl:'https://example.test/signed/'+p},error:null})})};
+ c.from=q;c.storage={from:()=>({createSignedUrls:(ps)=>Promise.resolve({data:ps.map(p=>({signedUrl:'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2236%22 height=%2236%22><rect width=%2236%22 height=%2236%22 fill=%22%23e8a%22/></svg>',error:null}))}),createSignedUrl:(p)=>Promise.resolve({data:{signedUrl:'https://example.test/signed/'+p},error:null})})};
 };
 for(const theme of ['light','dark']){
- const app=await launch({width:1440,height:900,theme});const page=app.page;
+ const app=await launch({width:+(process.env.W||1440),height:+(process.env.H||900),theme});const page=app.page;
  try{
   await app.load();await sleep(500);const t=theme+': ';
   await page.evaluate(FAKE);
@@ -31,13 +33,21 @@ for(const theme of ['light','dark']){
   await page.click('.dl-att-add');await sleep(500);
   let rows=await page.evaluate(()=>[...document.querySelectorAll('.dl-sp-row')].map(r=>r.className.includes('is-folder')?'[dir] '+r.textContent.trim():r.textContent.trim()));
   check(rows.join('|').includes('[dir] School')&&rows.join('|').includes('[dir] Swim')&&rows.some(r=>/Loose note/.test(r)),t+'picker shows Shelf folders and root files',rows);
-  if(shots)await page.screenshot({path:`${shots}/picker-${theme}.png`});
+  if(shots)await page.screenshot({path:`${shots}/picker-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
   const pad=await page.evaluate(()=>{const i=document.querySelector('.dl-sp-search input').getBoundingClientRect(),s=document.querySelector('.dl-sp-search svg').getBoundingClientRect();return {gap:i.left+parseFloat(getComputedStyle(document.querySelector('.dl-sp-search input')).paddingLeft)-s.right}});
   check(pad.gap>=8,t+'search icon does not overlap the placeholder',pad);
   await page.click('.dl-sp-tab[data-lib=photos]');await sleep(400);
   rows=await page.evaluate(()=>[...document.querySelectorAll('.dl-sp-row')].map(r=>r.textContent.trim()));
   check(rows.length===1&&/IMG_0001/.test(rows[0]),t+'Photos tab lists Shelf photos only',rows);
-  if(shots)await page.screenshot({path:`${shots}/photos-${theme}.png`});
+  if(shots)await page.screenshot({path:`${shots}/photos-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
+  check(await page.evaluate(()=>!!document.querySelector('.dl-sp-row .dl-sp-ic.has-thumb img')),t+'photo rows show a thumbnail');
+  await page.click('.dl-sp-tab[data-lib=albums]');await sleep(400);
+  rows=await page.evaluate(()=>[...document.querySelectorAll('.dl-sp-row')].map(r=>r.textContent.trim()));
+  check(rows.length===1&&/Summer 2026/.test(rows[0])&&/1 photo/.test(rows[0]),t+'Albums tab lists albums with counts',rows);
+  await page.click('.dl-sp-row');await sleep(400);
+  rows=await page.evaluate(()=>[...document.querySelectorAll('.dl-sp-row')].map(r=>r.textContent.trim()));
+  check(rows.length===1&&/IMG_0001/.test(rows[0]),t+'opening an album lists its photos',rows);
+  if(shots)await page.screenshot({path:`${shots}/album-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
   await page.click('.dl-sp-tab[data-lib=drive]');await sleep(400);
   await page.evaluate(()=>[...document.querySelectorAll('.dl-sp-row.is-folder')].find(r=>/Swim/.test(r.textContent)).click());await sleep(400);
   rows=await page.evaluate(()=>[...document.querySelectorAll('.dl-sp-row')].map(r=>r.textContent.trim()));
@@ -53,7 +63,7 @@ for(const theme of ['light','dark']){
   await page.click('.dl-shelf-picker [data-ok]');await sleep(500);
   let chips=await page.evaluate(()=>[...document.querySelectorAll('.dl-att-chip .dl-att-name')].map(n=>n.textContent));
   check(chips.length===2&&chips.includes('Swim schedule.pdf'),t+'chosen files appear as attachments in the editor',chips);
-  if(shots)await page.screenshot({path:`${shots}/editor-${theme}.png`});
+  if(shots)await page.screenshot({path:`${shots}/editor-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
   await page.click('.event-form-dialog [data-save]');await sleep(700);
   const saved=await page.evaluate(()=>{const e=state.events.find(e=>e.title==='ZZ Attach test');return e&&e.attachments});
   check(saved&&saved.length===2&&saved[0].id&&saved[0].source==='shelf'&&!('storage_path' in saved[0]),t+'event stores references only (id, name, type, size)',saved);
@@ -64,7 +74,7 @@ for(const theme of ['light','dark']){
   await page.evaluate(()=>[...document.querySelectorAll('.chip')].find(c=>/ZZ Attach test/.test(c.textContent)).click());await sleep(500);
   const det=await page.evaluate(()=>[...document.querySelectorAll('.popover .dl-att-item')].map(i=>i.textContent.trim()));
   check(det.length===2,t+'event detail lists the attachments',det);
-  if(shots)await page.screenshot({path:`${shots}/detail-${theme}.png`});
+  if(shots)await page.screenshot({path:`${shots}/detail-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
   // open one: a fresh signed link is requested
   const popup=new Promise(r=>page.once('popup',r));
   await page.click('.popover .dl-att-open');
@@ -76,7 +86,7 @@ for(const theme of ['light','dark']){
   const left=await page.evaluate(()=>state.events.find(e=>e.title==='ZZ Attach test').attachments.map(a=>a.name));
   check(left.length===1,t+'remove drops the reference from the event',left);
   await page.evaluate(()=>{const e=state.events.find(e=>e.title==='ZZ Attach test');state.events=state.events.filter(x=>x!==e);renderAll()});
-  check(await page.evaluate(()=>window.__calls.every(c=>/^shelf_(folders|files):\d+$/.test(c))),t+'only reads were made against Shelf tables');
+  check(await page.evaluate(()=>window.__calls.every(c=>/^shelf_(folders|files|albums|album_photos):\d+$/.test(c))),t+'only reads were made against Shelf tables');
  }finally{await app.close()}
 }
 console.log(bad?'ATTACH FAILED '+bad:'ATTACH OK');process.exit(bad?1:0);

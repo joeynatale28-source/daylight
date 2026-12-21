@@ -2279,15 +2279,3 @@ body.reduce-motion .icon-btn:active, body.reduce-motion .create-main:active, bod
 .month-grid.m-dense2 .dl-continuous-bar { height: 15px; padding-top: 0; padding-bottom: 0; line-height: 15px; font-size: 10.5px; }
 .month-grid.m-dense2 .cell-events { gap: 1px; margin-top: 1px; }
 .month-grid.m-dense1 .more-link, .month-grid.m-dense2 .more-link { font-size: 11px; }
-
-/* App switcher: the app name with an up/down chevron, in the sidebar's brand corner. */
-.brand-text .app-switch { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 6px; margin: -2px 0 0 -6px; border-radius: 8px; color: inherit; cursor: pointer; text-align: left; max-width: 100%; }
-.brand-text .app-switch .brand-name { white-space: nowrap; }
-.brand-text .app-switch svg { flex: none; color: var(--muted); }
-.brand-text .app-switch:hover { background: var(--hover); }
-.brand-text .app-switch:active { background: var(--selected); }
-.brand-text .app-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.brand-row .brand-home { flex: none; padding-right: 2px; }
-.brand-row .brand-text { flex: 1; min-width: 0; }
-.brand-row .brand-text .brand-sub { padding-left: 0; }
-.dl-app-menu { min-width: 200px; }
