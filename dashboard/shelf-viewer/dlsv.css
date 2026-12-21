@@ -1,0 +1,77 @@
+/* Shelf's document viewer, as used inside Daylight: Shelf's viewer.css (the PDF / document reader) plus the viewer shell rules copied from Shelf's styles.css and scoped to .dl-sv. */
+.dl-sv{--viewer:#0E0E0E;--bg:var(--surface);--panel:var(--surface);--panel-glass:color-mix(in srgb,var(--surface) 88%,transparent);--ink:var(--text);--ink2:color-mix(in srgb,var(--text) 78%,transparent);--ink3:var(--muted);--line2:color-mix(in srgb,var(--text) 16%,transparent);--fill:color-mix(in srgb,var(--text) 8%,transparent);--sunken:color-mix(in srgb,var(--text) 6%,transparent);--press:color-mix(in srgb,var(--text) 14%,transparent);--accent-ink:var(--accent);--pill:999px;--r:14px;--r-sm:10px;--fast:150ms;--mid:180ms;--slow:200ms;--ease:cubic-bezier(.2,.8,.2,1);--shadow-lg:var(--shadow-pop);--sat:0px;color:var(--ink);font-size:14px}
+[data-theme="light"] .dl-sv{--viewer:#F6F5F1}
+.dl-sv.viewer{z-index:5000}
+.dl-sv .v-top .t b{font-size:15px}
+.dl-sv .btn{background:var(--fill)}
+.dl-sv .btn:hover{background:var(--hover)}
+.dl-sv .v-nav:hover{background:var(--hover)}
+@media (max-width:720px){.dl-sv.viewer.with-info{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.dl-sv.viewer.with-info .v-info{width:auto;border-left:0;border-top:1px solid var(--line);max-height:40vh}.dl-sv .v-top{flex-wrap:wrap;row-gap:0;padding:6px 6px 6px 8px}.dl-sv .v-top .t{order:9;flex-basis:100%;padding:2px 8px 4px}.dl-sv .v-top [data-v="close"]{margin-right:auto}.dl-sv .v-top .icon-btn{width:38px;height:38px}}
+.dl-sv .svg {width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;}
+.dl-sv .svg.sm {width: 16px; height: 16px;}
+.dl-sv .svg.xs {width: 14px; height: 14px;}
+.dl-sv .svg.lg {width: 28px; height: 28px; stroke-width: 1.5;}
+.dl-sv .svg.filled {fill: currentColor;}
+.dl-sv .tip {position: relative;}
+.dl-sv .tip::after {content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 4px 9px; border-radius: 7px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line2); color: var(--ink); font-size: 12px; font-weight: 500; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--fast) var(--ease);}
+.dl-sv .tip:hover::after, .dl-sv .tip:focus-visible::after {opacity: 1;}
+.dl-sv .icon-btn {width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: var(--pill); flex: none; color: var(--ink2); transition: background var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease);}
+.dl-sv .icon-btn:hover {background: var(--hover); color: var(--ink);}
+.dl-sv .icon-btn:active {background: var(--press); transform: scale(.94);}
+.dl-sv .icon-btn.sm {width: 32px; height: 32px;}
+.dl-sv .icon-btn.on {color: var(--accent-ink);}
+.dl-sv .btn {display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: var(--pill); background: var(--fill); color: var(--ink); font-weight: 500; font-size: 13.5px; white-space: nowrap; flex: none; transition: background var(--fast) var(--ease), transform var(--fast) var(--ease), color var(--fast) var(--ease), filter var(--fast) var(--ease);}
+.dl-sv from {opacity: 0;}
+.dl-sv.viewer {position: fixed; inset: 0; z-index: 60; background: var(--viewer); display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) auto; animation: dlsvFade var(--mid) var(--ease); padding-top: var(--sat);}
+.dl-sv .v-top {grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 10px 12px 10px 16px;}
+.dl-sv .v-top .t {flex: 1; min-width: 0; padding: 0 6px;}
+.dl-sv .v-top .t b {display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+.dl-sv .v-top .t span {display: block; font-size: 12px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+.dl-sv .v-stage {position: relative; display: grid; place-items: center; overflow: hidden; padding: 8px 72px 24px; min-height: 0;}
+.dl-sv .v-stage > img {max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; animation: dlsvFade var(--mid) var(--ease); user-select: none; -webkit-user-drag: none;}
+.dl-sv .v-nav {position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-glass); box-shadow: inset 0 0 0 1px var(--line2); color: var(--ink); transition: background var(--fast) var(--ease), opacity var(--fast) var(--ease);}
+.dl-sv .v-nav:hover {background: #2a2a2a;}
+.dl-sv .v-nav.prev {left: 14px;}
+.dl-sv .v-nav.next {right: 14px;}
+.dl-sv .v-nav[disabled] {opacity: .25; pointer-events: none;}
+.dl-sv .v-info {width: 320px; border-left: 1px solid var(--line); padding: 8px 22px 24px; overflow-y: auto; background: var(--bg);}
+.dl-sv .v-info h3 {margin: 6px 0 14px; font-size: 15px; font-weight: 600;}
+.dl-sv .kv {display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px 12px; font-size: 13px;}
+.dl-sv .kv dt {color: var(--ink3);}
+.dl-sv .kv dd {margin: 0; color: var(--ink); overflow-wrap: anywhere;}
+.dl-sv .doc-pages {width: min(720px, 100%); max-height: 100%; overflow-y: auto; display: grid; gap: 16px; padding: 4px;}
+.dl-sv .doc-page {background: #F4F4F2; color: #1d1d1d; border-radius: 4px; padding: 56px 60px; min-height: 420px; font-size: 14px; line-height: 1.7;}
+.dl-sv .doc-page h2 {margin: 0 0 18px; font-size: 22px; letter-spacing: -.01em;}
+.dl-sv .doc-page p {margin: 0 0 10px;}
+.dl-sv .doc-page .pg {font-size: 11px; color: #888; margin-top: 28px; text-align: center;}
+.dl-sv .text-view {width: min(760px, 100%); max-height: 100%; overflow: auto; margin: 0; padding: 28px 32px; border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font: 13.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); white-space: pre-wrap;}
+.dl-sv .no-prev {display: grid; justify-items: center; gap: 8px; text-align: center; padding: 40px 32px; border-radius: 20px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); max-width: 420px;}
+.dl-sv .no-prev .ring {width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--ink2); margin-bottom: 6px;}
+.dl-sv .no-prev b {font-size: 16px;}
+.dl-sv .no-prev span {color: var(--ink3); font-size: 13px;}
+.dl-sv .no-prev .btn {margin-top: 12px;}
+.dl-sv .v-stage iframe {width: min(900px, 100%); height: 100%; border: 0; border-radius: 8px; background: #fff;}
+.dl-sv .v-stage video, .dl-sv .v-stage audio {max-width: 100%; max-height: 100%;}
+.dl-sv /* ---------- PDF viewer (Shelf's own, .dl-sv on pdf.js) ---------- */
+.dl-sv.viewer.closing {animation: dlsvOut 160ms var(--ease) forwards;}
+.dl-sv to {opacity: 0;}
+.dl-sv .v-top .hide-sm {display: none;}
+.dl-sv.viewer {background: var(--viewer); isolation: isolate; animation: dlsvFade var(--mid) var(--ease);}
+.dl-sv.viewer.closing {animation: dlsvOut 160ms var(--ease) forwards;}
+.dl-sv .v-top {position: relative; z-index: 4; background: var(--viewer);}
+.dl-sv .v-stage {grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 8px 80px 24px;}
+.dl-sv .v-stage > * {min-width: 0; min-height: 0;}
+.dl-sv .v-stage > img {max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; animation: pvIn var(--mid) var(--ease);}
+.dl-sv from {opacity: 0; transform: scale(.985);}
+.dl-sv .v-stage > .no-prev, .dl-sv .v-stage > .text-view {animation: pvIn var(--mid) var(--ease);}
+.dl-sv .v-nav {z-index: 2; box-shadow: inset 0 0 0 1px var(--line2), 0 4px 16px rgba(0,0,0,.25);}
+.dl-sv .v-nav:hover {background: var(--panel);}
+.dl-sv /* Header actions: everyday ones (star, .dl-sv share) | file ones (download, .dl-sv info, .dl-sv more) | Move to Trash on its own, .dl-sv red on hover */
+.v-acts {display: flex; align-items: center; gap: 2px; flex: none;}
+.dl-sv .v-sep {width: 1px; height: 20px; margin: 0 6px; background: var(--line2); flex: none;}
+.dl-sv .v-top .v-del:hover {color: #FF6B6B; background: rgba(255, 107, 107, .12);}
+@keyframes dlsvOut{to{opacity:0}}
+@keyframes pvIn{from{opacity:0;transform:translateY(6px)}}
+@keyframes dlsvFade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.dl-sv,.dl-sv *{animation:none!important}}
+body .dl-sv.viewer{z-index:5000}

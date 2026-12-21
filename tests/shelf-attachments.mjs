@@ -20,7 +20,7 @@ const FAKE=()=>{
   then(res){const rows=(tbl==='shelf_folders'?folders:tbl==='shelf_albums'?albums:tbl==='shelf_album_photos'?links:files).filter(r=>st.f.every(fn=>fn(r)));window.__calls.push(tbl+':'+rows.length);return Promise.resolve({data:rows,error:null}).then(res)}};
   const e=api.eq;api.eq=(c,v)=>{if(c==='id')st.id=v;return e(c,v)};return api};
  const c=window.daylightCloud.client;
- c.from=q;c.storage={from:()=>({createSignedUrls:(ps)=>Promise.resolve({data:ps.map(p=>({signedUrl:'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2236%22 height=%2236%22><rect width=%2236%22 height=%2236%22 fill=%22%23e8a%22/></svg>',error:null}))}),createSignedUrl:(p,t,o)=>{window.__signedOpts=o;const f=files.find(x=>p.endsWith(x.id));const u=f&&f.name.endsWith('.pdf')?'data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iajw8Pj5lbmRvYmoKdHJhaWxlcjw8L1Jvb3QgMSAwIFI+PgolJUVPRgo=':f&&f.mime.startsWith('image/')?'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22600%22 height=%22400%22><rect width=%22600%22 height=%22400%22 fill=%22%2388c%22/></svg>':'data:text/plain;base64,SGVsbG8gZnJvbSBTaGVsZg==';return Promise.resolve({data:{signedUrl:u},error:null})}})};
+ c.from=q;c.storage={from:()=>({createSignedUrls:(ps)=>Promise.resolve({data:ps.map(p=>({signedUrl:'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2236%22 height=%2236%22><rect width=%2236%22 height=%2236%22 fill=%22%23e8a%22/></svg>',error:null}))}),createSignedUrl:(p,t,o)=>{window.__signedOpts=o;const f=files.find(x=>p.endsWith(x.id));const u=f&&f.name.endsWith('.pdf')?'data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL01lZGlhQm94WzAgMCAzMDAgMjAwXS9Db250ZW50cyA0IDAgUi9SZXNvdXJjZXM8PC9Gb250PDwvRjEgNSAwIFI+Pj4+Pj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDQ0Pj4Kc3RyZWFtCkJUIC9GMSAyNCBUZiA0MCAxMDAgVGQgKFN3aW0gc2NoZWR1bGUpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UeXBlL0ZvbnQvU3VidHlwZS9UeXBlMS9CYXNlRm9udC9IZWx2ZXRpY2E+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTQgMDAwMDAgbiAKMDAwMDAwMDEwNSAwMDAwMCBuIAowMDAwMDAwMjE3IDAwMDAwIG4gCjAwMDAwMDAzMDkgMDAwMDAgbiAKdHJhaWxlcgo8PC9TaXplIDYvUm9vdCAxIDAgUj4+CnN0YXJ0eHJlZgozNzIKJSVFT0Y=':f&&f.mime.startsWith('image/')?'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22600%22 height=%22400%22><rect width=%22600%22 height=%22400%22 fill=%22%2388c%22/></svg>':'data:text/plain;base64,SGVsbG8gZnJvbSBTaGVsZg==';return Promise.resolve({data:{signedUrl:u},error:null})}})};
 };
 for(const theme of ['light','dark']){
  const app=await launch({width:+(process.env.W||1440),height:+(process.env.H||900),theme});const page=app.page;
@@ -75,19 +75,20 @@ for(const theme of ['light','dark']){
   const det=await page.evaluate(()=>[...document.querySelectorAll('.popover .dl-att-item')].map(i=>i.textContent.trim()));
   check(det.length===2,t+'event detail lists the attachments',det);
   if(shots)await page.screenshot({path:`${shots}/detail-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
+  page.on('console',m=>{if(/pdf|worker|Failed|rror/i.test(m.text()))console.log('CON',m.text().slice(0,300))});page.on('pageerror',e=>console.log('PE',String(e).slice(0,300)));
   // open: native in-app viewer
-  await page.click('.popover .dl-att-open');await sleep(900);
-  let v=await page.evaluate(()=>({open:!!document.querySelector('.dl-viewer'),name:document.querySelector('.dl-v-name')?.textContent,frame:!!document.querySelector('.dl-v-frame'),dl:!document.querySelector('[data-dl]')?.disabled,sub:document.querySelector('.dl-v-sub')?.textContent}));
+  await page.click('.popover .dl-att-open');await sleep(3000);
+  let v=await page.evaluate(()=>({open:!!document.querySelector('.viewer.dl-sv'),name:document.querySelector('.v-top .t b')?.textContent,frame:!!document.querySelector('.v-stage .pdfv'),dl:!!document.querySelector('.v-top [data-v=download]:not([disabled])'),sub:document.querySelector('.v-top .t span')?.textContent}));
   check(v.open&&v.name==='Swim schedule.pdf'&&v.frame&&v.dl,t+'PDF opens in the in-app viewer with name, preview and Download',v);
   if(shots)await page.screenshot({path:`${shots}/viewer-pdf-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
-  await page.keyboard.press('ArrowRight');await sleep(900);
-  v=await page.evaluate(()=>({name:document.querySelector('.dl-v-name')?.textContent,img:!!document.querySelector('.dl-v-media img'),sub:document.querySelector('.dl-v-sub')?.textContent}));
-  check(v.name==='Team photo.png'&&v.img&&/2 of 2/.test(v.sub),t+'arrow key moves to the next attachment (image preview)',v);
+  await page.click('.v-nav.next');await sleep(900);
+  v=await page.evaluate(()=>({name:document.querySelector('.v-top .t b')?.textContent,img:!!document.querySelector('.v-stage > img'),sub:document.querySelector('.v-top .t span')?.textContent}));
+  check(v.name==='Team photo.png'&&v.img&&/File 2 of 2/.test(v.sub),t+'next arrow moves to the next attachment (image preview)',v);
   if(shots)await page.screenshot({path:`${shots}/viewer-img-${theme}-${process.env.W||1440}x${process.env.H||900}.png`});
-  await page.click('[data-dl]');await sleep(300);
+  await page.click('.v-top [data-v=download]');await sleep(300);
   check(await page.evaluate(()=>window.__signedOpts&&window.__signedOpts.download==='Team photo.png'),t+'Download asks Shelf for an attachment-named download link');
   await page.keyboard.press('Escape');await sleep(400);
-  const esc=await page.evaluate(()=>({v:!!document.querySelector('.dl-viewer'),p:!!document.querySelector('.popover')}));check(!esc.v,t+'Escape closes the viewer',esc);
+  const esc=await page.evaluate(()=>({v:!!document.querySelector('.viewer.dl-sv'),p:!!document.querySelector('.popover')}));check(!esc.v,t+'Escape closes the viewer',esc);
   // reopen the detail (it closes under the viewer)
   await page.evaluate(()=>{renderAll();[...document.querySelectorAll('.chip')].find(c=>/ZZ Attach test/.test(c.textContent)).click()});await sleep(500);
   // remove one from the detail: the event keeps the other, nothing else is deleted

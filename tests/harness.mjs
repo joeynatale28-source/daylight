@@ -18,7 +18,7 @@ const chrome=process.env.CHROME_PATH||[
  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
  '/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/google-chrome-stable'
 ].find(fs.existsSync);
-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
+const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.bcmap':'application/octet-stream','.pfb':'application/octet-stream','.css':'text/css','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
 
 export function serve(port=0,prefix=''){
  // prefix: serve the site under a project path (e.g. /daylight/) exactly like GitHub Pages does, with 404.html for unknown paths
