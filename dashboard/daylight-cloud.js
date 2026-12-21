@@ -136,6 +136,7 @@
       saveTimer = setTimeout(saveWorkspace, 0);
       status('Saving…');
     },
+    applyAccountProfile: function (p) { return applyAccountProfile(p, true); },
     updateProfileMetadata: async function (metadata) {
       var api = window.daylightCloud, activeClient = api.client, activeUser = api.user;
       if (!activeClient || !activeUser) throw new Error('Sign in before updating your profile.');
@@ -604,6 +605,13 @@
       loadedWithRow = hasRow;
       if (hasRow) readWorkspace(response.data.payload);
       else { state.calendars = seedCalendars().filter(function (c) { return c.id !== 'life'; }); state.defaultCalendarId = null; state.events = []; state.tasks = []; }
+      try {
+        /* the shared account profile wins over whatever name/photo this workspace remembered */
+        var shared = await Promise.race([fetchAccountProfile(account), new Promise(function (r) { setTimeout(function () { r(null); }, 2500); })]);
+        if (seq !== sessionSequence) return;
+        applyAccountProfile(shared, false);
+        startProfileSync(account);
+      } catch (e) { /* the profile sync must never block loading */ }
       lastSaved = JSON.stringify(workspace());
       if(hasRow)cacheWorkspace(account.id,response.data.payload,revision);
       loading = false;
@@ -636,6 +644,62 @@
     }
   }
 
+  /* ---------- One profile for Daylight, Shelf and Recall ----------
+     public.account_profiles (id, email, full_name, avatar_url) is the shared record. Edits in any app go through the account's
+     auth metadata (Daylight already does this), a database trigger copies them into account_profiles, and every app reads it
+     back: once at load, live over Realtime, and again whenever the tab regains focus (in case a socket dropped). */
+  var profileChannel = null, profilePoll = 0, profileUid = '', profileRefetch = null, profileListening = false;
+  function applyAccountProfile(p, rerender) {
+    if (!p || !user || p.id !== user.id) return false;
+    var name = String(p.full_name || '').trim();
+    var av = ownsAvatar(p.avatar_url) ? p.avatar_url : '';
+    var changed = false, oldName = state.profileName;
+    if (name && name !== state.profileName) { state.profileName = name; state.firstName = name.split(/\s+/)[0] || 'Account'; changed = true; }
+    if (av !== (state.avatarUrl || '')) { state.avatarUrl = av; changed = true; }
+    if (p.email && p.email !== window.__dlIdentityEmail) { window.__dlIdentityEmail = p.email; changed = true; }
+    if (!changed) return false;
+    writeIdentity();
+    if (rerender) {
+      try { renderSidebar(); } catch (e) {}
+      /* an open Settings > Profile shows the new values too, unless the person is in the middle of typing a different name */
+      try {
+        var input = document.getElementById('profileFullName');
+        if (input && document.activeElement !== input && input.value === oldName) input.value = state.profileName;
+        var pic = document.querySelector('.dl-profile-avatar');
+        if (pic && !(window.settingsState && window.settingsState.pendingAvatar)) {
+          pic.innerHTML = state.avatarUrl ? '<img src="' + String(state.avatarUrl).replace(/"/g, '&quot;') + '" alt="">' : '';
+          if (!state.avatarUrl) pic.textContent = (state.profileName || '?').split(/\s+/).map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase();
+        }
+      } catch (e) {}
+    }
+    return true;
+  }
+  async function fetchAccountProfile(account) {
+    var r = await client.from('account_profiles').select('id,email,full_name,avatar_url').eq('id', account.id).maybeSingle();
+    return r && !r.error ? r.data : null;
+  }
+  function stopProfileSync() {
+    clearInterval(profilePoll); profilePoll = 0; profileUid = ''; profileRefetch = null;
+    if (profileChannel) { try { client.removeChannel(profileChannel); } catch (e) {} profileChannel = null; }
+  }
+  function startProfileSync(account) {
+    if (profileUid === account.id && profileChannel) return;
+    stopProfileSync(); profileUid = account.id;
+    function refetch() { if (!user || user.id !== account.id) return; fetchAccountProfile(account).then(function (p) { applyAccountProfile(p, true); }, function () {}); }
+    try {
+      profileChannel = client.channel('account-profile-' + account.id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'account_profiles', filter: 'id=eq.' + account.id }, function (payload) { applyAccountProfile(payload && payload.new, true); })
+        .subscribe();
+    } catch (e) { profileChannel = null; }
+    profilePoll = setInterval(function () { if (!document.hidden) refetch(); }, 30000);
+    profileRefetch = refetch;
+    if (!profileListening) {
+      profileListening = true;
+      document.addEventListener('visibilitychange', function () { if (!document.hidden && profileRefetch) profileRefetch(); });
+      window.addEventListener('focus', function () { if (profileRefetch) profileRefetch(); });
+    }
+  }
+
   function forgetCaches(id) {
     try {
       if (id) { localStorage.removeItem(cacheKey(id)); localStorage.removeItem('daylight-first-paint:' + id); localStorage.removeItem('daylight-identity:' + id); localStorage.removeItem('daylight-subscription-cache:' + id); }
@@ -647,6 +711,7 @@
      menus, popovers, the drawer, the sidebar/header/view markup and the identity globals. Run on every sign-out and
      whenever a different account takes over, so nothing of the previous account can show, even for one frame. */
   function teardownSessionUi() {
+    stopProfileSync();
     ['closeMenu', 'closePopover', 'closeDrawer', 'closeNotifPanel', 'closeSearch'].forEach(function (name) {
       try { if (typeof window[name] === 'function') window[name](); else if (typeof eval('typeof ' + name) === 'string' && eval('typeof ' + name) === 'function') eval(name + '()'); } catch (e) {}
     });
@@ -817,7 +882,7 @@
     originalRenderSidebar.apply(this, arguments);
     var emailNode = document.querySelector('.profile-email');
     /* Until the session resolves, keep the cached email (never blank it). */
-    if (emailNode) emailNode.textContent = (user && user.email) || window.__dlIdentityEmail || '';
+    if (emailNode) emailNode.textContent = window.__dlIdentityEmail || (user && user.email) || '';
   };
   paneGeneral = function (pane, close) {
     originalPaneGeneral(pane, close);
