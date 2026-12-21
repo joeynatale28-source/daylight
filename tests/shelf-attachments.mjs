@@ -9,7 +9,8 @@ const FAKE=()=>{
   {id:'11111111-1111-4111-8111-111111111111',name:'Swim schedule.pdf',mime:'application/pdf',size:182000,folder_id:'f2'},
   {id:'22222222-2222-4222-8222-222222222222',name:'Team photo.png',mime:'image/png',size:2400000,folder_id:'f2'},
   {id:'33333333-3333-4333-8333-333333333333',name:'Syllabus.docx',mime:'application/octet-stream',size:54000,folder_id:'f1'},
-  {id:'44444444-4444-4444-8444-444444444444',name:'Loose note.txt',mime:'text/plain',size:900,folder_id:null}].map(r=>({...r,trashed_at:null,ready:true,library:'drive'}));
+  {id:'44444444-4444-4444-8444-444444444444',name:'Loose note.txt',mime:'text/plain',size:900,folder_id:null},
+  {id:'55555555-5555-4555-8555-555555555555',name:'IMG_0001.jpg',mime:'image/jpeg',size:3100000,folder_id:null,library:'photos'}].map(r=>({...r,trashed_at:null,ready:true,library:r.library||'drive'}));
  window.__calls=[];
  const q=(tbl)=>{const st={tbl,f:[]};const api={select(){return api},is(c,v){st.f.push(r=>(r[c]??null)===v);return api},eq(c,v){st.f.push(r=>r[c]===v);return api},
   ilike(c,p){const needle=p.replace(/%/g,'').toLowerCase();st.f.push(r=>String(r[c]).toLowerCase().includes(needle));return api},order(){return api},limit(){return api},
@@ -31,6 +32,13 @@ for(const theme of ['light','dark']){
   let rows=await page.evaluate(()=>[...document.querySelectorAll('.dl-sp-row')].map(r=>r.className.includes('is-folder')?'[dir] '+r.textContent.trim():r.textContent.trim()));
   check(rows.join('|').includes('[dir] School')&&rows.join('|').includes('[dir] Swim')&&rows.some(r=>/Loose note/.test(r)),t+'picker shows Shelf folders and root files',rows);
   if(shots)await page.screenshot({path:`${shots}/picker-${theme}.png`});
+  const pad=await page.evaluate(()=>{const i=document.querySelector('.dl-sp-search input').getBoundingClientRect(),s=document.querySelector('.dl-sp-search svg').getBoundingClientRect();return {gap:i.left+parseFloat(getComputedStyle(document.querySelector('.dl-sp-search input')).paddingLeft)-s.right}});
+  check(pad.gap>=8,t+'search icon does not overlap the placeholder',pad);
+  await page.click('.dl-sp-tab[data-lib=photos]');await sleep(400);
+  rows=await page.evaluate(()=>[...document.querySelectorAll('.dl-sp-row')].map(r=>r.textContent.trim()));
+  check(rows.length===1&&/IMG_0001/.test(rows[0]),t+'Photos tab lists Shelf photos only',rows);
+  if(shots)await page.screenshot({path:`${shots}/photos-${theme}.png`});
+  await page.click('.dl-sp-tab[data-lib=drive]');await sleep(400);
   await page.evaluate(()=>[...document.querySelectorAll('.dl-sp-row.is-folder')].find(r=>/Swim/.test(r.textContent)).click());await sleep(400);
   rows=await page.evaluate(()=>[...document.querySelectorAll('.dl-sp-row')].map(r=>r.textContent.trim()));
   check(rows.some(r=>/Swim schedule/.test(r))&&rows.some(r=>/Team photo/.test(r))&&rows.some(r=>/Meets/.test(r)),t+'opening a folder lists its contents',rows);

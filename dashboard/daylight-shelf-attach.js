@@ -62,7 +62,7 @@
     var already = {};
     clean(opts.selected).forEach(function (a) { already[a.id] = true; });
     var crumbs = [{ id: null, name: "Shelf Drive" }];   /* the folder trail */
-    var query = "";
+    var query = "", lib = "drive";
     var seq = 0, timer = 0;
 
     var bd = html('<div class="backdrop"></div>');
@@ -70,7 +70,8 @@
     dlg.innerHTML =
       '<div class="dialog-head"><span class="dialog-title">Attach from Shelf</span><button class="icon-btn" data-x title="Close" aria-label="Close">' + icon("x", 17) + "</button></div>" +
       '<div class="dialog-body">' +
-        '<div class="dl-sp-search">' + icon("search", 16) + '<input class="text-input" type="search" placeholder="Search your Shelf files" aria-label="Search Shelf files" autocomplete="off"></div>' +
+        '<div class="dl-sp-tabs" role="tablist"><button type="button" role="tab" class="dl-sp-tab is-on" data-lib="drive" aria-selected="true">Drive</button><button type="button" role="tab" class="dl-sp-tab" data-lib="photos" aria-selected="false">Photos</button></div>' +
+        '<div class="dl-sp-search">' + icon("search", 16) + '<input class="text-input" type="search" placeholder="Search Shelf" aria-label="Search Shelf files" autocomplete="off"></div>' +
         '<div class="dl-sp-trail" aria-label="Folder"></div>' +
         '<div class="dl-sp-list" role="listbox" aria-multiselectable="true"></div>' +
       "</div>" +
@@ -128,7 +129,7 @@
     }
     function drawTrail() {
       trail.innerHTML = "";
-      if (query) { var s = document.createElement("span"); s.className = "dl-sp-crumb is-here"; s.textContent = "Search results"; trail.appendChild(s); return; }
+      if (query || lib === "photos") { var s = document.createElement("span"); s.className = "dl-sp-crumb is-here"; s.textContent = query ? "Search results" : "All photos"; trail.appendChild(s); return; }
       crumbs.forEach(function (c, i) {
         var last = i === crumbs.length - 1;
         var b = document.createElement(last ? "span" : "button");
@@ -147,10 +148,12 @@
         if (!c) throw new Error("not signed in");
         var folderId = crumbs[crumbs.length - 1].id, folders = [], files = [];
         var fq = c.from("shelf_folders").select("id,name").is("trashed_at", null);
-        var lq = c.from("shelf_files").select("id,name,mime,size,folder_id").is("trashed_at", null).eq("ready", true).eq("library", "drive");
+        var lq = c.from("shelf_files").select("id,name,mime,size,folder_id").is("trashed_at", null).eq("ready", true).eq("library", lib);
         if (query) {
           var like = "%" + query.replace(/[%_\\]/g, function (m) { return "\\" + m; }) + "%";
           fq = fq.ilike("name", like); lq = lq.ilike("name", like);
+        } else if (lib === "photos") {
+          /* photos are a flat library: no folders */
         } else {
           fq = folderId ? fq.eq("parent_id", folderId) : fq.is("parent_id", null);
           lq = folderId ? lq.eq("folder_id", folderId) : lq.is("folder_id", null);
@@ -159,9 +162,9 @@
         if (my !== seq) return;
         if (res[0].error) throw res[0].error;
         if (res[1].error) throw res[1].error;
-        folders = res[0].data || []; files = res[1].data || [];
+        folders = lib === "photos" ? [] : (res[0].data || []); files = res[1].data || [];
         list.innerHTML = "";
-        if (!folders.length && !files.length) { note(query ? "No Shelf files match \u201c" + query + "\u201d" : "This folder is empty"); return; }
+        if (!folders.length && !files.length) { note(query ? "No Shelf files match \u201c" + query + "\u201d" : (lib === "photos" ? "No photos in Shelf" : "This folder is empty")); return; }
         folders.forEach(function (f) { list.appendChild(row("folder", f)); });
         files.forEach(function (f) { list.appendChild(row("file", f)); });
       } catch (err) {
@@ -170,6 +173,14 @@
         console.error("Shelf picker:", err);
       }
     }
+    dlg.querySelectorAll(".dl-sp-tab").forEach(function (t) {
+      t.addEventListener("click", function () {
+        if (lib === t.dataset.lib) return;
+        lib = t.dataset.lib; crumbs = [{ id: null, name: lib === "photos" ? "Shelf Photos" : "Shelf Drive" }];
+        dlg.querySelectorAll(".dl-sp-tab").forEach(function (o) { var on = o === t; o.classList.toggle("is-on", on); o.setAttribute("aria-selected", on); });
+        load();
+      });
+    });
     input.addEventListener("input", function () {
       clearTimeout(timer);
       timer = setTimeout(function () { query = input.value.trim(); load(); }, 200);
@@ -265,7 +276,11 @@
     ".dl-shelf-picker .dialog-body{display:flex;flex-direction:column;gap:10px;min-height:0}",
     ".dl-sp-search{position:relative;display:flex;align-items:center}",
     ".dl-sp-search>svg{position:absolute;left:12px;color:var(--muted);pointer-events:none}",
-    ".dl-sp-search .text-input{padding-left:36px;width:100%}",
+    ".dl-sp-search input.text-input{padding-left:40px !important;width:100%}",
+    ".dl-sp-tabs{display:flex;gap:4px}",
+    ".dl-sp-tab{padding:5px 14px;border-radius:999px;color:var(--muted);font:inherit;font-weight:600;cursor:pointer;transition:background .12s var(--ease-out)}",
+    ".dl-sp-tab:hover{background:var(--hover);color:var(--text)}",
+    ".dl-sp-tab.is-on{background:var(--accent);color:var(--on-accent)}",
     ".dl-sp-trail{display:flex;align-items:center;flex-wrap:wrap;gap:2px;min-height:24px;font-size:12.5px;color:var(--muted)}",
     "button.dl-sp-crumb{padding:2px 6px;border-radius:6px;color:var(--muted);cursor:pointer}",
     "button.dl-sp-crumb:hover{background:var(--hover);color:var(--text)}",
