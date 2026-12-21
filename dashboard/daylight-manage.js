@@ -462,7 +462,7 @@
       var input = inviteGroup.querySelector(".dl-inv-input"), chip = inviteGroup.querySelector(".dl-inv-chip"), results = inviteGroup.querySelector(".dl-inv-results"),
           permBtn = inviteGroup.querySelector("[data-perm]"), sendBtn = inviteGroup.querySelector("[data-send]"), status = inviteGroup.querySelector("[data-status]");
       function say(msg, kind2) { status.textContent = msg || ""; status.className = "dl-inv-status" + (kind2 ? " is-" + kind2 : ""); }
-      function syncSend() { sendBtn.disabled = !picked || listFailed; }
+      function syncSend() { sendBtn.disabled = !picked; }
       function relation(userId) {
         var p = people.filter(function (x) { return x.recipient_id === userId; })[0];
         return p ? (p.status === "pending" ? "Invited" : "Has access") : "";
@@ -564,7 +564,11 @@
       function drawPeople() {
         peopleHost.innerHTML = "";
         peopleHost.appendChild(ownerRow());
-        if (listFailed) { peopleHost.appendChild(make('<div class="dl-ppl-empty">Sharing isn’t available right now.</div>')); return; }
+        if (listFailed) {
+          var fail = make('<div class="dl-ppl-empty dl-ppl-failed"><span>Couldn’t load who this calendar is shared with.</span><button type="button" class="btn-ghost dl-btn-sm">Retry</button></div>');
+          fail.querySelector("button").addEventListener("click", function () { listLoaded = false; drawPeople(); loadPeople(); });
+          peopleHost.appendChild(fail); return;
+        }
         if (!listLoaded) { peopleHost.appendChild(make('<div class="dl-ppl-empty">Loading…</div>')); return; }
         people.forEach(function (p) {
           var pending = p.status === "pending";
@@ -594,7 +598,7 @@
         try { people = (await s.rpc("daylight_list_calendar_shares", { p_calendar_id: cal.id })) || []; listFailed = false; }
         catch (e) { people = []; listFailed = true; }
         listLoaded = true;
-        if (peopleHost.isConnected) { drawPeople(); syncSend(); if (listFailed) say("Sharing isn’t available right now.", "error"); }
+        if (peopleHost.isConnected) { drawPeople(); syncSend(); if (listFailed) say("", ""); }
       }
       shareCard.appendChild(peopleGroup);
       drawPeople();

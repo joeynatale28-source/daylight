@@ -1698,11 +1698,23 @@
         /* the sync label (its width changes) stays leftmost so everything to its right never shifts */
         if (window.daylightSyncIndicator) right.appendChild(window.daylightSyncIndicator());
         if (typeof dayArrows !== "undefined" && dayArrows && state.view === "day") right.appendChild(dayArrows);
-        /* Month and Day views: a quiet overflow (⋯) menu, currently holding Print month */
+        /* Visible view switcher: Month / Week / Day / Agenda (Day keeps the Back button for its way out) */
         if (state.section === "calendar") {
-          var moreBtn = el('<button class="icon-btn" title="More" aria-label="More" aria-haspopup="menu">' + icon("dotsH", 19) + "</button>");
+          var seg = el('<div class="dl-view-seg" role="tablist" aria-label="Calendar view"></div>');
+          [["month","Month"],["week","Week"],["day","Day"],["agenda","Agenda"]].forEach(function (p) {
+            var b = el('<button type="button" role="tab" class="dl-view-seg-btn' + (state.view === p[0] ? " on" : "") + '" aria-selected="' + (state.view === p[0]) + '">' + p[1] + "</button>");
+            b.addEventListener("click", function () { setView(p[0]); });
+            seg.appendChild(b);
+          });
+          right.appendChild(seg);
+          var moreBtn = el('<button class="icon-btn" title="More actions" aria-label="More actions" aria-haspopup="menu">' + icon("dotsH", 19) + "</button>");
           moreBtn.addEventListener("click", function () {
-            openMenu(moreBtn, [{ icon: "printer", label: "Print month", fn: function () { if (window.daylightPrintMonth) window.daylightPrintMonth(); } }], { align: "right", className: "dl-more-menu" });
+            openMenu(moreBtn, [
+              { icon: "calendarDot", label: "Go to today", fn: function () { goTodayMonth(); } },
+              { icon: "printer", label: "Print month", fn: function () { if (window.daylightPrintMonth) window.daylightPrintMonth(); } },
+              { icon: "settings", label: "Calendar settings", fn: function () { openSettings("general"); } },
+              { icon: "help", label: "Help and shortcuts", fn: function () { openHelp(); } }
+            ], { align: "right", className: "dl-more-menu" });
           });
           right.appendChild(moreBtn);
         }
@@ -1877,7 +1889,7 @@
             var today=days.some(function(d){return sameDay(d,TODAY);});
             var anchor=today?(new Date().getHours()+new Date().getMinutes()/60-1):(Number(state.workStart||540)/60);
             relevant.forEach(function(o){var hour=o.start.getHours()+o.start.getMinutes()/60;if(hour<anchor)anchor=hour;});
-            sc.scrollTop=state.view==="day"?0:Math.max(0,anchor*hourPx()-14);   /* Day opens at the top of the day (midnight), not partway down the morning */
+            sc.scrollTop=Math.max(0,anchor*hourPx()-14);   /* Day and Week open at the same place: the first event or now (today), otherwise the start of the working day */
           }
         }
       }
@@ -2311,7 +2323,7 @@
       }
 
       function renderAgenda() {
-        var start = sod(state.cursor), end = addDays(start, 21);
+        var start = sod(state.cursor), end = addDays(start, state.agendaDays || 21);
         var occs = occsInRange(start, end);
         var byDay = {};
         occs.forEach(function (o) {
@@ -2353,7 +2365,12 @@
             inner.appendChild(card);
           });
         });
-        if (keys.length) inner.appendChild(el('<div class="agenda-end">No more events in ' + MONTHS[addDays(start, 20).getMonth()] + '</div>'));
+        if (keys.length) {
+          var lastDay = addDays(end, -1);
+          var endRow = el('<div class="agenda-end"><span>Showing events through ' + MONTHS[lastDay.getMonth()] + ' ' + lastDay.getDate() + ', ' + lastDay.getFullYear() + '.</span><button type="button" class="btn-ghost dl-btn-sm">Show 3 more weeks</button></div>');
+          endRow.querySelector("button").addEventListener("click", function () { state.agendaDays = (state.agendaDays || 21) + 21; renderView(false); });
+          inner.appendChild(endRow);
+        }
         scroll.appendChild(inner);
         var w = el('<div style="display:flex;flex-direction:column;flex:1;min-height:0"></div>');
         w.appendChild(scroll);

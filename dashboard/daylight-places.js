@@ -25,10 +25,12 @@ window.daylightAttachPlaces=function(input,draft,dirty){
   list.hidden=true;results=[];active=-1;list.textContent='';
   input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
  }
- function row(label,kind){
+ function row(label,kind,retry){
   list.textContent='';
   const item=document.createElement('div');item.className='dl-place-state'+(kind?' '+kind:'');
-  item.setAttribute('role','status');item.textContent=label;list.append(item);
+  item.setAttribute('role','status');const t=document.createElement('span');t.textContent=label;item.append(t);
+  if(retry){const b=document.createElement('button');b.type='button';b.className='dl-place-retry';b.textContent='Retry';b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',retry);item.append(b);}
+  list.append(item);
   list.hidden=false;input.setAttribute('aria-expanded','true');
  }
  function highlight(index,scroll){
@@ -86,7 +88,7 @@ window.daylightAttachPlaces=function(input,draft,dirty){
   draft.loc=input.value;draft.placeId=null;draft.locationLat=null;draft.locationLng=null;dirty();
   clearTimeout(timer);seq++;const request=seq;close();
   const query=input.value.trim();if(query.length<2)return;
-  timer=setTimeout(async()=>{
+  async function run(query,request,retried){
    if(!window.daylightCloud?.ready||!window.daylightCloud?.client)return;
    showLoading();
    try{
@@ -104,12 +106,16 @@ window.daylightAttachPlaces=function(input,draft,dirty){
     const pending=window.daylightCloud.client.functions.invoke('places',{body});
     const result=await Promise.race([pending,new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),5500))]);
     if(seq!==request||!input.isConnected)return;
+    if(result.error&&result.error.context&&result.error.context.status===401&&!retried){
+     try{await window.daylightCloud.client.auth.refreshSession()}catch(e){}
+     return run(query,request,true);
+    }
     if(result.error&&result.error.context&&window.daylightCloud.noteAuthFailure)window.daylightCloud.noteAuthFailure(result.error.context.status);
     if(result.error){
      let status=result.error.context&&result.error.context.status,detail='';
      try{const b=await result.error.context.json();detail=b&&(b.message||b.error)||''}catch(e){}
      const message=status===401?'Address search needs you to be signed in':'Address search failed'+(status?' (HTTP '+status+')':'')+(detail?': '+detail:'');
-     results=[];row(message,'quiet');console.error('Address lookup failed:',message);return;
+     results=[];row('Couldn\u2019t search addresses. '+message,'quiet',()=>{showLoading();run(query,request,false)});console.error('Address lookup failed:',message);return;
     }
     if(result.data?.error==='not_configured'){
      const message=result.data.message||'Address search is not set up: the MAPBOX_ACCESS_TOKEN secret is missing.';
@@ -126,10 +132,11 @@ window.daylightAttachPlaces=function(input,draft,dirty){
     if(!results.length)row('No matching addresses','quiet');
    }catch(error){
     const why=error&&error.message==='timeout'?'Address search timed out':'Address search could not reach the server'+(error&&error.message?': '+error.message:'');
-    if(seq===request){results=[];row(why,'quiet');}
+    if(seq===request){results=[];row('Couldn\u2019t search addresses. '+why,'quiet',()=>{showLoading();run(query,request,false)});}
     console.error('Address lookup failed:',error);
    }
-  },250);
+  }
+  timer=setTimeout(()=>run(query,request,false),250);
  });
  input.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!list.hidden){e.preventDefault();close();return;}
