@@ -463,7 +463,7 @@
     var identity = el('<div class="set-group dl-identity">' +
       '<div class="dl-identity-grid"><div class="dl-profile-photo"><div class="dl-profile-avatar" aria-label="Profile photo"></div></div>' +
       '<label class="dl-idf"><span class="dl-idf-key">Full name</span><input id="profileFullName" class="dl-idf-input" maxlength="80" autocomplete="name" required></label>' +
-      '<div class="dl-idf"><span class="dl-idf-key">Email</span><div class="dl-idf-lock" title="Your sign-in address. It can’t be changed here.">' + icon("lock", 14) + '<span data-email></span></div></div></div>' +
+      '<div class="dl-idf"><span class="dl-idf-key">Email</span><div class="dl-idf-lock" title="Your sign-in address for Daylight, Shelf and Recall. Change it under Security.">' + icon("lock", 14) + '<span data-email></span></div></div></div>' +
       '<div class="dl-profile-photo-actions"><button type="button" class="btn-ghost dl-btn-sm" data-upload>Upload photo</button><button type="button" class="btn-ghost dl-btn-sm" data-remove>Remove photo</button></div>' +
       '<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>' +
       '<div class="dl-profile-status" role="status" aria-live="polite"></div>' +

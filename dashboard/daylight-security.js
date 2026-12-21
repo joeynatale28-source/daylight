@@ -114,12 +114,43 @@
   /* ---------------------------------------------------------------- the Security group */
   function buildSecurity(email) {
     var group = make('<div class="set-group dl-sec-group"><div class="set-group-title">Security</div>' +
+      '<div class="dl-sec-row is-main" data-email-row><span class="dl-sec-tile">' + icon("user", 18) + '</span><span class="dl-sec-text"><span class="sw-label">Email</span><span class="sw-sub" data-email-sub></span></span>' +
+        '<span class="dl-sec-actions" data-view><button type="button" class="btn-ghost dl-btn-sm" data-change-email>Change email</button></span>' +
+        '<span class="dl-sec-actions" data-edit hidden><button type="button" class="btn-primary dl-btn-sm" style="margin:0;height:32px" data-send-email>Send link</button><button type="button" class="btn-ghost dl-btn-sm" data-cancel>Cancel</button></span></div>' +
       '<div class="dl-sec-row is-main"><span class="dl-sec-tile">' + icon("lock", 18) + '</span><span class="dl-sec-text"><span class="sw-label">Password</span><span class="sw-sub" data-pw-sub>We’ll email you a secure link to set a new password.</span></span><button type="button" class="btn-ghost dl-btn-sm" data-reset-password aria-label="Change password">Change password</button></div>' +
       '<div class="dl-sec-row is-main"><span class="dl-sec-tile">' + icon("key", 18) + '</span><span class="dl-sec-text"><span class="sw-label">Passkeys<span class="dl-new-badge">New</span></span><span class="sw-sub" data-pk-sub>Sign in with your fingerprint, face or screen lock. No password to remember.</span></span><button type="button" class="btn-ghost dl-btn-sm" data-add-passkey>Add a passkey</button></div>' +
       '<div class="dl-sec-list" data-pk-list></div>' +
       '<div class="dl-profile-status" data-security-status role="status" aria-live="polite"></div></div>');
     var status = group.querySelector("[data-security-status]");
     function say(msg, bad) { status.textContent = msg || ""; status.classList.toggle("is-error", !!bad); }
+    /* The account's email: one for Daylight, Shelf and Recall. Supabase emails a link to confirm the change; once it's
+       opened the new address shows in all three apps at once (the shared account profile follows the sign-in email). */
+    (function () {
+      var r = group.querySelector("[data-email-row]"), sub = r.querySelector("[data-email-sub]");
+      var viewBox = r.querySelector("[data-view]"), editBox = r.querySelector("[data-edit]"), input = null;
+      sub.textContent = (email || "Not available") + " · the same in Shelf and Recall";
+      function back() { if (input) { input.replaceWith(sub); input = null; } viewBox.hidden = false; editBox.hidden = true; r.classList.remove("is-editing"); }
+      r.querySelector("[data-change-email]").addEventListener("click", function () {
+        input = make('<input class="text-input dl-pk-input" type="email" autocomplete="email" maxlength="200" aria-label="New email" placeholder="New email address">');
+        sub.replaceWith(input);
+        viewBox.hidden = true; editBox.hidden = false; r.classList.add("is-editing");
+        input.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); send(); } if (e.key === "Escape") { e.preventDefault(); back(); } });
+        input.focus();
+      });
+      editBox.querySelector("[data-cancel]").addEventListener("click", back);
+      editBox.querySelector("[data-send-email]").addEventListener("click", send);
+      async function send() {
+        var c = client(), next = input ? input.value.trim().toLowerCase() : "";
+        if (!c) { say("Sign in first.", true); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next) || next === String(email || "").toLowerCase()) { say("Enter a different email address.", true); return; }
+        var btn = editBox.querySelector("[data-send-email]"); btn.disabled = true;
+        var result = await c.auth.updateUser({ email: next }, { emailRedirectTo: (window.daylightRoute ? window.daylightRoute.authReturn : location.origin + location.pathname) });
+        btn.disabled = false;
+        if (result.error) { say("Couldn’t change your email: " + result.error.message, true); return; }
+        back();
+        say("Check " + next + " for a link to confirm the change. Nothing changes until you open it.");
+      }
+    })();
     group.querySelector("[data-reset-password]").addEventListener("click", async function () {
       var c = client(), button = this;
       if (!c || !email) { say("Sign in with an email address to change your password.", true); return; }
