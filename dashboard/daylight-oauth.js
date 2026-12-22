@@ -169,6 +169,14 @@ async function renderConsent(){
   allow.onclick=async()=>{
     allow.disabled=true;deny.disabled=true;err.textContent="";
     try{
+      /* Reconnecting replaces the old grant: any earlier live connection with this same app name for Daylight is revoked first */
+      try{
+        const old=await db.from("mcp_grants").select("client_id").eq("user_id",signed().id).eq("client_name",name).neq("client_id",cid).is("revoked_at",null);
+        for(const o of (old.data||[])){
+          await db.from("mcp_grants").update({revoked_at:new Date().toISOString()}).eq("user_id",signed().id).eq("client_id",o.client_id);
+          try{await db.auth.oauth.revokeGrant({clientId:o.client_id})}catch(_){}
+        }
+      }catch(_){}
       const {error}=await db.from("mcp_grants").upsert({user_id:signed().id,client_id:cid,client_name:name,can_read:read.checked,can_write:write.checked,can_delete:del.checked,revoked_at:null,granted_at:new Date().toISOString()},{onConflict:"user_id,client_id"});
       if(error)throw error;
       const approved=ready?{data:{redirect_url:ready}}:await db.auth.oauth.approveAuthorization(id,{skipBrowserRedirect:true});
