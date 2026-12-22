@@ -83,7 +83,7 @@ async function renderConsent(){
   if(!resource){try{const r=await client().rpc("oauth_request_resource",{p_authorization_id:id});if(!r.error&&r.data)resource=String(r.data)}catch(_){}}
   const target=/\/functions\/v1\/shelf-mcp\/?$/.test(resource)?"shelf":/\/functions\/v1\/mail-mcp\/?$/.test(resource)?"letter":"";
   if(target==="shelf"){state("Continuing in Shelf…","");location.replace("https://drive.joeynatale.com/oauth/consent?authorization_id="+encodeURIComponent(id));return}
-  if(target==="letter"){state("This request is for Letter","This connection was requested for Letter, not Daylight. Open Letter and approve it there, or start the connection again from your assistant.","error");return}
+  if(target==="letter"){state("Continuing in Letter…","");location.replace("https://mail.joeynatale.com/?oauth_consent=1&authorization_id="+encodeURIComponent(id));return}
   const cid=String(d.client?.id||d.client?.client_id||"");
   if(!cid)throw Error("The requesting client could not be identified");
   const name=String(d.client?.name||"Unknown application");
