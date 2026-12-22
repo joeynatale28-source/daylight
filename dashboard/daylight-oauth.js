@@ -9,6 +9,15 @@ window.DAYLIGHT_MCP_URL=OAUTH_SERVER_URL;
 const oauthRoute=/\/oauth\/consent\/?$/.test(location.pathname)||new URLSearchParams(location.search).has("oauth_consent");
 const params=new URLSearchParams(location.search);
 const id=params.get("authorization_id");
+/* This project has one consent page: this one. A request for Letter (mail) is Letter's to ask about, on Letter's own
+   address, so it is handed over before anyone is asked to sign in here. */
+const handedToLetter=(!oauthRoute||!id)?Promise.resolve(false):fetch("https://pqnhcxtbaadzchtfufit.supabase.co/rest/v1/rpc/mail_oauth_resource",
+  {method:"POST",headers:{apikey:"sb_publishable_EVGoFIpADuC6-F45xA6k7w_xefMOzvC","content-type":"application/json"},body:JSON.stringify({p_authorization_id:id}),signal:AbortSignal.timeout?AbortSignal.timeout(6000):undefined})
+  .then(r=>r.ok?r.json():"").then(target=>{
+    if(!/\/mail-mcp\/?$/.test(String(target||"").split("?")[0]))return false;
+    location.replace("https://mail.joeynatale.com/?oauth_consent=1&authorization_id="+encodeURIComponent(id));
+    return true;
+  }).catch(()=>false);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const css=document.createElement("style");
 css.textContent=`
@@ -52,6 +61,7 @@ const markLogo='<div class="dl-oauth-logo daylight" aria-label="Daylight"><img c
 const switchRow=(inputId,label,sub,extra)=>'<div class="set-row switch-row"><span><span class="sw-label">'+label+(extra||'')+'</span><div class="sw-sub">'+sub+'</div></span>'+
   '<label class="switch"><input type="checkbox" id="'+inputId+'" aria-label="'+esc(label.replace(/<[^>]*>/g,''))+'"><span class="track"></span><span class="knob"></span></label></div>';
 async function renderConsent(){
+ if(await handedToLetter)return;
  if(!oauthRoute||document.getElementById("daylightOAuthConsent"))return;
  if(!signed())return; // The normal Daylight login remains in place. The URL is preserved.
  const bd=document.createElement("div");bd.id="daylightOAuthConsent";bd.className="dl-consent-backdrop";
