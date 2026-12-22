@@ -72,5 +72,19 @@ for(const theme of ['dark','light']){
  }catch(e){check(T('error state ran'),false,String(e&&e.stack||e))}
  await app3.close();
 }
+// a client Supabase already knows (approved for another app) comes back with only a redirect: Daylight still asks before letting it in
+for(const known of [false,true]){
+ const a=await launch({theme:'dark',width:1280,height:900});
+ try{
+  await a.page.evaluateOnNewDocument(k=>{window.__consent={auto:true};window.__consentApp={app:'daylight',client_id:'cl1',client_name:'Claude',redirect_uri:'https://claude.ai/api/mcp/auth_callback'};
+   window.__grantRow=k?{client_id:'cl1',can_read:true}:null},known);
+  await a.page.goto(a.url+'?oauth_consent=1&authorization_id=az1',{waitUntil:'load'});await sleep(2500);
+  const v=await a.page.evaluate(()=>({hash:location.hash,h:(document.querySelector('.dl-consent-dialog h2')||{}).textContent}));
+  if(known)check('auto-approved with a Daylight grant: straight back to the app',v.hash==='#auto',J(v));
+  else{check('auto-approved without a Daylight grant: asks first',v.hash===''&&v.h==='Claude wants to access your Daylight account',J(v));
+   await a.page.click('#dl-oauth-allow');await sleep(500);check('Allow then returns to the app',await a.page.evaluate(()=>location.hash)==='#auto')}
+ }catch(e){check('auto-approved state ran',false,String(e&&e.stack||e))}
+ await a.close();
+}
 if(failed){console.log('consent FAILED');process.exit(1)}
 console.log('PASS consent');

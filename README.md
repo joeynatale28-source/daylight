@@ -216,6 +216,14 @@ events are written to `mcp_workspace_audit`.
 The OAuth consent UI runs at `/oauth/consent` (with the Pages routing
 fallback) and saves the three checked permissions before approving through
 Supabase Auth. Connected apps are managed in Settings -> AI access.
+
+Daylight, Shelf and Letter share this Supabase project, and Supabase allows one
+consent address per project, so every app's requests arrive at Daylight's
+`/oauth/consent`. `404.html` asks `mcp_consent_app` (`supabase/sql/20261222_mcp_consent_app.sql`)
+which MCP server the request names and forwards it before drawing anything:
+`shelf-mcp` to drive.joeynatale.com, `mail-mcp` to mail.joeynatale.com, `mcp` to
+the dashboard here. A new app on this project needs a line in that function, in
+`404.html` and in `daylight-oauth.js`.
 The old static header tokens remain available only as local developer tokens.
 
 **Testing limits:** A successful Edge Function deployment does not establish
