@@ -7,6 +7,9 @@ on:
     paths:
       - index.html
       - 404.html
+      - favicon.ico
+      - favicon.svg
+      - manifest.webmanifest
       - site/**
       - dashboard/**
       - login/**
@@ -42,7 +45,7 @@ jobs:
           set -euo pipefail
           mkdir -p _site
           # one site: landing page (/), sign-in (/login), create account (/sign-up), the app (/dashboard), shared assets
-          cp index.html 404.html _site/
+          cp index.html 404.html favicon.ico favicon.svg manifest.webmanifest _site/
           cp -R site dashboard login sign-up privacy tos status security-check assets _site/
           # Version-bust every deploy: caches and first-paint snapshots written by a
           # different build are ignored (see window.__DL_BUILD in dashboard/boot.js).
@@ -99,7 +102,8 @@ jobs:
             assets/favicon-light-32.png \
             assets/favicon-dark-16.png \
             assets/favicon-dark-32.png \
-            assets/apple-touch-icon.png; do
+            assets/apple-touch-icon.png \
+            favicon.ico favicon.svg manifest.webmanifest assets/icon-192.png assets/icon-512.png; do
             status="$(curl --retry 8 --retry-all-errors --retry-delay 3 -sS -o /dev/null -w '%{http_code}' "${base}/${asset}")"
             printf '%s %s\n' "${asset}" "${status}"
             test "${status}" = "200"

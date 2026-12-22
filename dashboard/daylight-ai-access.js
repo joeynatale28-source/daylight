@@ -139,7 +139,8 @@
       r.querySelector("[data-name]").textContent = label;
       var sub = r.querySelector("[data-sub]"), actions = r.querySelector(".dl-sec-actions");
       if (on) {
-        sub.textContent = "Connected " + new Date(newest.granted_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) + " · " + level(newest) + (lastAt ? " · Last activity " + ago(lastAt) : " · No activity yet");
+        var made = new Date(newest.granted_at);
+        sub.textContent = "Connected " + (isNaN(made) ? "" : made.toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })) + " · " + level(newest) + (lastAt ? " · Last used " + ago(lastAt) : " · Never used") + (ai ? "" : " · ID …" + String(newest.client_id).slice(-6));
         var b = make('<button type="button" class="btn-danger-outline">Disconnect</button>');
         b.addEventListener("click", function () {
           openConfirm({ title: "Disconnect " + label + "?", body: label + " will immediately lose access to your calendar.", confirmLabel: "Disconnect", danger: true, fn: async function () {
@@ -195,7 +196,7 @@
         list.appendChild(row(ai, ai.name, conns, conns[0], conns.length ? lastFor(conns) : lastFor(past)));
       });
       live.filter(function (g) { return !used[g.client_id]; }).forEach(function (g) {
-        list.appendChild(row(null, "Other connection" + (g._name ? " · " + g._name : ""), [g], g, lastFor([g])));
+        list.appendChild(row(null, g._name || "Other connection", [g], g, lastFor([g])));
       });
       /* activity, newest first, each row naming the AI that did it */
       actHost.innerHTML = "";

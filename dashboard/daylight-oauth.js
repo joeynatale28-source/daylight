@@ -68,6 +68,12 @@ async function renderConsent(){
   const d=result.data;
   if(!d)throw Error("Authorization request not found");
   if(!("authorization_id" in d)){if(d.redirect_url){state("Returning you to the app…","");location.assign(d.redirect_url)}else throw Error("No authorization redirect");return}
+  /* Which app's MCP was asked for? mcp = Daylight; shelf-mcp = Shelf; mail-mcp = Letter. Another app's request never gets Daylight's consent screen. */
+  let resource=String(d.resource||"");
+  if(!resource){try{const r=await client().rpc("oauth_request_resource",{p_authorization_id:id});if(!r.error&&r.data)resource=String(r.data)}catch(_){}}
+  const target=/\/functions\/v1\/shelf-mcp\/?$/.test(resource)?"shelf":/\/functions\/v1\/mail-mcp\/?$/.test(resource)?"letter":"";
+  if(target==="shelf"){state("Continuing in Shelf…","");location.replace("https://drive.joeynatale.com/oauth/consent?authorization_id="+encodeURIComponent(id));return}
+  if(target==="letter"){state("This request is for Letter","This connection was requested for Letter, not Daylight. Open Letter and approve it there, or start the connection again from your assistant.","error");return}
   const cid=String(d.client?.id||d.client?.client_id||"");
   if(!cid)throw Error("The requesting client could not be identified");
   const name=String(d.client?.name||"Unknown application");
@@ -155,6 +161,14 @@ async function renderConsent(){
   allow.onclick=async()=>{
     allow.disabled=true;deny.disabled=true;err.textContent="";
     try{
+      /* Reconnecting replaces the old grant: any earlier live connection with this same app name for Daylight is revoked first */
+      try{
+        const old=await db.from("mcp_grants").select("client_id").eq("user_id",signed().id).eq("client_name",name).neq("client_id",cid).is("revoked_at",null);
+        for(const o of (old.data||[])){
+          await db.from("mcp_grants").update({revoked_at:new Date().toISOString()}).eq("user_id",signed().id).eq("client_id",o.client_id);
+          try{await db.auth.oauth.revokeGrant({clientId:o.client_id})}catch(_){}
+        }
+      }catch(_){}
       const {error}=await db.from("mcp_grants").upsert({user_id:signed().id,client_id:cid,client_name:name,can_read:read.checked,can_write:write.checked,can_delete:del.checked,revoked_at:null,granted_at:new Date().toISOString()},{onConflict:"user_id,client_id"});
       if(error)throw error;
       const approved=await db.auth.oauth.approveAuthorization(id);
