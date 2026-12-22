@@ -9,6 +9,11 @@ window.DAYLIGHT_MCP_URL=OAUTH_SERVER_URL;
 const oauthRoute=/\/oauth\/consent\/?$/.test(location.pathname)||new URLSearchParams(location.search).has("oauth_consent");
 const params=new URLSearchParams(location.search);
 const id=params.get("authorization_id");
+/* Shelf and Letter share this Supabase project, whose one consent address is Daylight's. A request for their MCP server belongs in
+   their own consent popup. 404.html already hands it over; this covers every other way in, signed in or not. */
+const HOMES={shelf:"https://drive.joeynatale.com/",letter:"https://mail.joeynatale.com/"};
+async function consentInfo(){try{const r=await client().rpc("mcp_consent_app",{p_authorization_id:id});return (r&&!r.error&&r.data)||{}}catch{return {}}}
+function handOff(info){if(!HOMES[info.app])return false;location.replace(HOMES[info.app]+"?oauth_consent=1&authorization_id="+encodeURIComponent(id));return true}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const css=document.createElement("style");
 css.textContent=`
@@ -63,11 +68,20 @@ async function renderConsent(){
  if(!client()?.auth?.oauth){problem("The installed Supabase Auth client does not support OAuth consent.");return}
  state("Checking authorization request…","");
  try{
+  const info=await consentInfo();
+  if(handOff(info))return;
   const result=await client().auth.oauth.getAuthorizationDetails(id);
   if(result.error)throw result.error;
-  const d=result.data;
+  let d=result.data,ready=null;
   if(!d)throw Error("Authorization request not found");
-  if(!("authorization_id" in d)){if(d.redirect_url){state("Returning you to the app…","");location.assign(d.redirect_url)}else throw Error("No authorization redirect");return}
+  if(!("authorization_id" in d)){
+    /* Supabase approved a client it already knows. If that approval was for another app, Daylight still has to ask before it is let in. */
+    if(!d.redirect_url)throw Error("No authorization redirect");
+    const has=info.client_id?await client().from("mcp_grants").select("client_id").eq("user_id",signed().id).eq("client_id",info.client_id).is("revoked_at",null).maybeSingle():{data:true};
+    if(has.error)throw has.error;
+    if(has.data){state("Returning you to the app…","");location.assign(d.redirect_url);return}
+    ready=d.redirect_url;d={client:{id:info.client_id,name:info.client_name},redirect_uri:info.redirect_uri};
+  }
   const cid=String(d.client?.id||d.client?.client_id||"");
   if(!cid)throw Error("The requesting client could not be identified");
   const name=String(d.client?.name||"Unknown application");
@@ -157,7 +171,7 @@ async function renderConsent(){
     try{
       const {error}=await db.from("mcp_grants").upsert({user_id:signed().id,client_id:cid,client_name:name,can_read:read.checked,can_write:write.checked,can_delete:del.checked,revoked_at:null,granted_at:new Date().toISOString()},{onConflict:"user_id,client_id"});
       if(error)throw error;
-      const approved=await db.auth.oauth.approveAuthorization(id);
+      const approved=ready?{data:{redirect_url:ready}}:await db.auth.oauth.approveAuthorization(id,{skipBrowserRedirect:true});
       if(approved.error)throw approved.error;
       if(!approved.data?.redirect_url)throw Error("Approval did not return a client redirect");
       state(name+" is connected","Returning you to "+name+"…","",leadHtml);
@@ -166,12 +180,14 @@ async function renderConsent(){
   };
   deny.onclick=async()=>{
     allow.disabled=true;deny.disabled=true;
-    try{const denied=await db.auth.oauth.denyAuthorization(id);if(denied.error)throw denied.error;if(denied.data?.redirect_url){state("Access was not allowed","Returning you to "+name+"…","",leadHtml);location.assign(denied.data.redirect_url)}else throw Error("Missing denial redirect")}
+    if(ready){state("Access was not allowed",name+" can’t use your Daylight account.","error",leadHtml);return}
+    try{const denied=await db.auth.oauth.denyAuthorization(id,{skipBrowserRedirect:true});if(denied.error)throw denied.error;if(denied.data?.redirect_url){state("Access was not allowed","Returning you to "+name+"…","",leadHtml);location.assign(denied.data.redirect_url)}else throw Error("Missing denial redirect")}
     catch(e){err.textContent=e.message||"Unable to deny";allow.disabled=false;deny.disabled=false}
   };
  }catch(e){problem(e.message||"Authorization could not be loaded")}
 }
 document.addEventListener("daylight:workspace-ready",renderConsent);
 document.addEventListener("daylight:workspace-signed-out",()=>document.getElementById("daylightOAuthConsent")?.remove());
+if(oauthRoute&&id&&!signed()&&client())consentInfo().then(handOff);   /* signed out: go to the right app's sign-in, not Daylight's */
 if(oauthRoute)setTimeout(renderConsent,0);
 })();

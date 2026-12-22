@@ -56,6 +56,15 @@ await r.app.close();
 r=await visit({},'oauth/consent?authorization_id=az1');
 check('/oauth/consent hands off to the app page with its parameters',r.where===P+'dashboard/?oauth_consent=1&authorization_id=az1',r.where);
 await r.app.close();
+// one consent address serves every app on the project: each request goes to the app whose MCP server it names, signed in or not
+for(const [app,signedIn,want] of [['shelf',true,'https://drive.joeynatale.com/'],['shelf',false,'https://drive.joeynatale.com/'],['letter',true,'https://mail.joeynatale.com/'],['daylight',true,P+'dashboard/']]){
+ const a=await launch({width:1440,height:900,theme:'light',prefix:P,routing:true,signedIn,consentApp:app});
+ const went=[];a.page.on('framenavigated',f=>went.push(f.url()));
+ await a.page.goto(a.url.replace(/(dashboard|login)\/$/,'')+'oauth/consent?authorization_id=az1',{waitUntil:'load'}).catch(()=>{});await sleep(1500);
+ const target=(want.startsWith('/')?new URL(want,a.url).href:want)+'?oauth_consent=1&authorization_id=az1';
+ check('a '+app+' request ('+(signedIn?'signed in':'signed out')+') goes straight to '+want,went[1]===target,J(went));
+ await a.close();
+}
 r=await visit({signedIn:false},'dashboard/?oauth_consent=1&authorization_id=az1','#authScreen .auth-primary');
 check('signed out on the consent step: /login keeps the consent parameters',r.where===P+'login/?oauth_consent=1&authorization_id=az1',r.where);
 await r.app.close();

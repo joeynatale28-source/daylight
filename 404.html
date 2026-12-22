@@ -13,10 +13,21 @@
   var seg = location.pathname.split("/").filter(Boolean)[0] || "";
   var base = (/\.github\.io$/.test(location.hostname) || seg === "daylight") && seg ? "/" + seg + "/" : "/";
   window.__DL_BASE = base;
-  /* The AI-access consent step (/oauth/consent) is a route of the app: hand it, with its parameters, to the app page. */
+  /* The AI-access consent step. Supabase has ONE consent address for every app on this project, and it is this one, so each request is
+     handed to the app it is for before anything is drawn: Shelf's to Shelf, Letter's to Letter, Daylight's to the app page here. */
   if (/\/oauth\/consent\/?$/.test(location.pathname)) {
     var id = new URLSearchParams(location.search).get("authorization_id") || "";
-    location.replace(base + "dashboard/?oauth_consent=1" + (id ? "&authorization_id=" + encodeURIComponent(id) : ""));
+    var q = "?oauth_consent=1" + (id ? "&authorization_id=" + encodeURIComponent(id) : "");
+    var homes = { shelf: "https://drive.joeynatale.com/", letter: "https://mail.joeynatale.com/" }, left = false;
+    var leave = function (app) { if (!left) { left = true; location.replace((homes[app] || base + "dashboard/") + q); } };
+    document.title = "Connecting…";
+    document.documentElement.style.display = "none";
+    if (!id) { leave(); return; }
+    setTimeout(leave, 6000);   /* no answer: the app page asks again before it shows anything */
+    fetch("https://pqnhcxtbaadzchtfufit.supabase.co/rest/v1/rpc/mcp_consent_app", { method: "POST",
+      headers: { apikey: "sb_publishable_EVGoFIpADuC6-F45xA6k7w_xefMOzvC", "content-type": "application/json" },
+      body: JSON.stringify({ p_authorization_id: id }) })
+      .then(function (r) { return r.json(); }).then(function (d) { leave(d && d.app); }, function () { leave(); });
     return;
   }
   /* Any other address under /dashboard (a typo, an old link, /dashboard/admin/users) goes to the nearest real page of the app, never to this page. */
