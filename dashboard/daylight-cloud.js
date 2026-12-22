@@ -82,6 +82,8 @@
     get ready() { return !!user && !loading && !conflict; },
     get loading() { return !!loading; },
     save: function () { changesQueued(); },
+    /* Apply an account_profiles row as if it arrived over Realtime (tests use this). Returns true when something visible changed. */
+    applyAccountProfile: function (row) { var c = applyAccountProfile(row, { force: true }); if (c) { renderSidebar(); writeIdentity(); } return c; },
     retry: function () { if (conflict) { location.reload(); return; } clearTimeout(saveTimer); status('Saving…'); saveWorkspace(); },
     /* True when this sign-in found no saved workspace: a brand-new account (drives first-run onboarding). */
     isNewAccount: function () { return !loadedWithRow; },
@@ -136,11 +138,16 @@
       saveTimer = setTimeout(saveWorkspace, 0);
       status('Saving…');
     },
-    applyAccountProfile: function (p) { return applyAccountProfile(p, true); },
     updateProfileMetadata: async function (metadata) {
       var api = window.daylightCloud, activeClient = api.client, activeUser = api.user;
       if (!activeClient || !activeUser) throw new Error('Sign in before updating your profile.');
-      var result = await activeClient.auth.updateUser({data:metadata});
+      /* Name and photo go to the shared profile (Daylight and Shelf); anything else stays in user_metadata. */
+      var rest = Object.assign({}, metadata), f = {};
+      if ('full_name' in rest) { if (String(rest.full_name || '').trim()) f.name = rest.full_name; delete rest.full_name; }
+      if ('avatar_url' in rest) { if (rest.avatar_url) f.avatar = rest.avatar_url; else f.clearAvatar = true; delete rest.avatar_url; }
+      if (f.name != null || f.avatar || f.clearAvatar) await saveAccountProfile(f);
+      if (!Object.keys(rest).length) return user;
+      var result = await activeClient.auth.updateUser({data:rest});
       if (result.error) throw result.error;
       if (user && result.data && result.data.user && result.data.user.id === user.id) user = result.data.user;
       return result.data.user;
@@ -423,6 +430,9 @@
     var settings = payload.settings || {};
     applySettingsSnapshot(settings);
     if (typeof settings.themeMode === 'string' && ['dark','light','system'].indexOf(settings.themeMode) !== -1) state.themeMode = settings.themeMode;
+    /* Accent and when the look last changed: shared with Shelf (daylight-look.js picks the newer of this and the device's cookie). */
+    state.accent = typeof settings.accent === 'string' && /^#[0-9A-Fa-f]{6}$/.test(settings.accent) ? settings.accent.toUpperCase() : '';
+    state.lookAt = typeof settings.lookAt === 'number' ? settings.lookAt : 0;
     /* Identity (name, photo) belongs to the SIGNED-IN account's own record, never to whatever a stored workspace
        happens to carry. The account's record (auth metadata, then its email) is the base; a name saved in the workspace
        is honored only when it is stamped as this account's own, or (older workspaces without a stamp) only when it
@@ -444,6 +454,11 @@
     if (typeof settings.remind15 === 'boolean') state.remind15 = settings.remind15;
     if (typeof settings.dailySummary === 'boolean') state.dailySummary = settings.dailySummary;
     state.avatarUrl = [metadata.avatar_url, settings.avatarUrl].filter(function (u) { return ownsAvatar(u); })[0] || '';
+    /* The shared account profile (Daylight and Shelf) wins over the copy stored in the workspace. */
+    if (acct && user && acct.id === user.id) {
+      if (acct.full_name) { state.profileName = acct.full_name; state.firstName = acct.full_name.split(/\s+/)[0] || 'Account'; }
+      state.avatarUrl = ownsAvatar(acct.avatar_url) ? acct.avatar_url : '';
+    }
     state.shareColors = settings.shareColors && typeof settings.shareColors === 'object' && !Array.isArray(settings.shareColors) ? settings.shareColors : {};
     state.birthday = typeof settings.birthday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(settings.birthday) ? settings.birthday : '';
     state.birthdaySeed = typeof settings.birthdaySeed === 'string' ? settings.birthdaySeed : '';
@@ -489,7 +504,7 @@
       }),
       feeds: state.feeds.map(function (f) { return {url:f.url,name:f.name}; }),
       settings: Object.assign({}, settingsSnapshot(), {
-        themeMode:state.themeMode, firstName:state.firstName,
+        themeMode:state.themeMode, accent:state.accent || '', lookAt:state.lookAt || 0, firstName:state.firstName,
         profileName:state.profileName, sidebarRail:state.sidebarRail,
         reduceMotion:state.reduceMotion, remind15:state.remind15,
         dailySummary:state.dailySummary, avatarUrl:state.avatarUrl || '', birthday:state.birthday || '', birthdaySeed:state.birthdaySeed || '', shareColors:state.shareColors || {}, identityOwner:user ? user.id : null,
@@ -576,6 +591,64 @@
     }
   }
 
+  /* ---- One profile for Daylight and Shelf ---------------------------------------------------------------------
+     Name, photo and email live in public.account_profiles on main (one row per account). Daylight reads it when the
+     workspace loads, saves through account_profile_save(), and listens to it over Realtime, so a change made in
+     Shelf shows here at once. It wins over the name/photo copy kept in the workspace settings. If the
+     table isn't there (an older database), user_metadata is used as before. */
+  var acct = null, acctChannel = null, acctRetry = 0;
+  function fetchAccountProfile(id) {
+    try {
+      return Promise.resolve(client.from('account_profiles').select('id,email,full_name,avatar_url').eq('id', id).maybeSingle())
+        .then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+  /* Put the profile into the page. Returns true when something visible changed. */
+  function applyAccountProfile(row, opts) {
+    if (!row || !user || row.id !== user.id) return false;
+    acct = row;
+    var before = JSON.stringify([state.profileName, state.avatarUrl, user.email]);
+    if (row.email && row.email !== user.email) { user.email = row.email; window.__dlIdentityEmail = row.email; }
+    user.user_metadata = Object.assign({}, user.user_metadata || {}, { full_name: row.full_name || '', name: row.full_name || '', avatar_url: row.avatar_url || null });
+    /* Mid-edit in Settings: the open transaction keeps its own name/photo; this is applied once it closes. */
+    if (window.settingsState && window.settingsState.transactionActive && !(opts && opts.force)) {
+      clearTimeout(acctRetry); acctRetry = setTimeout(function () { if (acct) live(acct); }, 1500);
+    } else {
+      if (row.full_name) { state.profileName = row.full_name; state.firstName = row.full_name.split(/\s+/)[0] || 'Account'; }
+      state.avatarUrl = ownsAvatar(row.avatar_url) ? row.avatar_url : '';
+    }
+    return JSON.stringify([state.profileName, state.avatarUrl, user.email]) !== before;
+  }
+  function live(row) {
+    if (loading) { acct = row; return; }
+    if (applyAccountProfile(row)) { renderSidebar(); writeIdentity(); if (window.settingsState && window.settingsState.redrawPane && !window.settingsState.transactionActive) { try { window.settingsState.redrawPane(); } catch (e) {} } }
+  }
+  function watchAccountProfile(id) {
+    unwatchAccountProfile();
+    try {
+      acctChannel = client.channel('account-profile-' + id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'account_profiles', filter: 'id=eq.' + id }, function (m) { if (m && m.new) live(m.new); })
+        .subscribe(function (st) { if (st === 'SUBSCRIBED') fetchAccountProfile(id).then(function (r) { if (r) live(r); }); });
+    } catch (e) { acctChannel = null; }
+  }
+  function unwatchAccountProfile() {
+    clearTimeout(acctRetry);
+    if (acctChannel) { try { client.removeChannel(acctChannel); } catch (e) {} acctChannel = null; }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && user && !loading) fetchAccountProfile(user.id).then(function (r) { if (r) live(r); });
+  });
+  /* Save the name and/or photo for all three apps. f = { name } | { avatar } | { clearAvatar: true } */
+  async function saveAccountProfile(f) {
+    var r = await client.rpc('account_profile_save', { p_full_name: f.name != null ? f.name : null, p_avatar_url: f.avatar || null, p_clear_avatar: !!f.clearAvatar });
+    if (!r.error) { if (r.data) applyAccountProfile(r.data, { force: true }); return; }
+    if (!(r.error.code === 'PGRST202' || /account_profile_save/.test(r.error.message || ''))) throw r.error;
+    var data = {}; if (f.name != null) data.full_name = f.name; if (f.avatar) data.avatar_url = f.avatar; if (f.clearAvatar) data.avatar_url = null;
+    var u = await client.auth.updateUser({ data: data });
+    if (u.error) throw u.error;
+    if (user && u.data && u.data.user && u.data.user.id === user.id) user = u.data.user;
+  }
+
   async function loadForUser(account, retry) {
     if (!account || recovery) return;
     if (user && user.id === account.id && !retry) return;
@@ -598,6 +671,7 @@
       document.dispatchEvent(new Event('daylight:workspace-loading'));
       originalRenderAll(false);
     }
+    var profileP = fetchAccountProfile(account.id);
     try {
       var response = await client.from('workspace_snapshots')
         .select('payload,revision').eq('user_id', account.id).maybeSingle();
@@ -612,13 +686,10 @@
       loadedWithRow = hasRow;
       if (hasRow) readWorkspace(response.data.payload);
       else { state.calendars = seedCalendars().filter(function (c) { return c.id !== 'life'; }); state.defaultCalendarId = null; state.events = []; state.tasks = []; }
-      try {
-        /* the shared account profile wins over whatever name/photo this workspace remembered */
-        var shared = await Promise.race([fetchAccountProfile(account), new Promise(function (r) { setTimeout(function () { r(null); }, 2500); })]);
-        if (seq !== sessionSequence) return;
-        applyAccountProfile(shared, false);
-        startProfileSync(account);
-      } catch (e) { /* the profile sync must never block loading */ }
+      var profileRow = await profileP;
+      if (seq !== sessionSequence) return;
+      if (profileRow) applyAccountProfile(profileRow, { force: true });
+      watchAccountProfile(account.id);
       lastSaved = JSON.stringify(workspace());
       if(hasRow)cacheWorkspace(account.id,response.data.payload,revision);
       loading = false;
@@ -651,62 +722,6 @@
     }
   }
 
-  /* ---------- One profile for Daylight, Shelf and Recall ----------
-     public.account_profiles (id, email, full_name, avatar_url) is the shared record. Edits in any app go through the account's
-     auth metadata (Daylight already does this), a database trigger copies them into account_profiles, and every app reads it
-     back: once at load, live over Realtime, and again whenever the tab regains focus (in case a socket dropped). */
-  var profileChannel = null, profilePoll = 0, profileUid = '', profileRefetch = null, profileListening = false;
-  function applyAccountProfile(p, rerender) {
-    if (!p || !user || p.id !== user.id) return false;
-    var name = String(p.full_name || '').trim();
-    var av = ownsAvatar(p.avatar_url) ? p.avatar_url : '';
-    var changed = false, oldName = state.profileName;
-    if (name && name !== state.profileName) { state.profileName = name; state.firstName = name.split(/\s+/)[0] || 'Account'; changed = true; }
-    if (av !== (state.avatarUrl || '')) { state.avatarUrl = av; changed = true; }
-    if (p.email && p.email !== window.__dlIdentityEmail) { window.__dlIdentityEmail = p.email; changed = true; }
-    if (!changed) return false;
-    writeIdentity();
-    if (rerender) {
-      try { renderSidebar(); } catch (e) {}
-      /* an open Settings > Profile shows the new values too, unless the person is in the middle of typing a different name */
-      try {
-        var input = document.getElementById('profileFullName');
-        if (input && document.activeElement !== input && input.value === oldName) input.value = state.profileName;
-        var pic = document.querySelector('.dl-profile-avatar');
-        if (pic && !(window.settingsState && window.settingsState.pendingAvatar)) {
-          pic.innerHTML = state.avatarUrl ? '<img src="' + String(state.avatarUrl).replace(/"/g, '&quot;') + '" alt="">' : '';
-          if (!state.avatarUrl) pic.textContent = (state.profileName || '?').split(/\s+/).map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase();
-        }
-      } catch (e) {}
-    }
-    return true;
-  }
-  async function fetchAccountProfile(account) {
-    var r = await client.from('account_profiles').select('id,email,full_name,avatar_url').eq('id', account.id).maybeSingle();
-    return r && !r.error ? r.data : null;
-  }
-  function stopProfileSync() {
-    clearInterval(profilePoll); profilePoll = 0; profileUid = ''; profileRefetch = null;
-    if (profileChannel) { try { client.removeChannel(profileChannel); } catch (e) {} profileChannel = null; }
-  }
-  function startProfileSync(account) {
-    if (profileUid === account.id && profileChannel) return;
-    stopProfileSync(); profileUid = account.id;
-    function refetch() { if (!user || user.id !== account.id) return; fetchAccountProfile(account).then(function (p) { applyAccountProfile(p, true); }, function () {}); }
-    try {
-      profileChannel = client.channel('account-profile-' + account.id)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'account_profiles', filter: 'id=eq.' + account.id }, function (payload) { applyAccountProfile(payload && payload.new, true); })
-        .subscribe();
-    } catch (e) { profileChannel = null; }
-    profilePoll = setInterval(function () { if (!document.hidden) refetch(); }, 30000);
-    profileRefetch = refetch;
-    if (!profileListening) {
-      profileListening = true;
-      document.addEventListener('visibilitychange', function () { if (!document.hidden && profileRefetch) profileRefetch(); });
-      window.addEventListener('focus', function () { if (profileRefetch) profileRefetch(); });
-    }
-  }
-
   function forgetCaches(id) {
     try {
       if (id) { localStorage.removeItem(cacheKey(id)); localStorage.removeItem('daylight-first-paint:' + id); localStorage.removeItem('daylight-identity:' + id); localStorage.removeItem('daylight-subscription-cache:' + id); }
@@ -718,7 +733,6 @@
      menus, popovers, the drawer, the sidebar/header/view markup and the identity globals. Run on every sign-out and
      whenever a different account takes over, so nothing of the previous account can show, even for one frame. */
   function teardownSessionUi() {
-    stopProfileSync();
     ['closeMenu', 'closePopover', 'closeDrawer', 'closeNotifPanel', 'closeSearch'].forEach(function (name) {
       try { if (typeof window[name] === 'function') window[name](); else if (typeof eval('typeof ' + name) === 'string' && eval('typeof ' + name) === 'function') eval(name + '()'); } catch (e) {}
     });
@@ -727,6 +741,7 @@
     document.querySelectorAll('.menu, .popover, .dl-notif-panel, .palette-backdrop, #dlSettingsDiscardConfirm').forEach(function (n) { n.remove(); });
     try { if (window.settingsState) { settingsState.transactionActive = false; settingsState.markDirty = null; settingsState.redrawPane = null; } } catch (e) {}
     ['sidebar', 'headerBand', 'viewWrap'].forEach(function (id) { var n = document.getElementById(id); if (n) n.innerHTML = ''; });
+    unwatchAccountProfile(); acct = null;
     window.__dlIdentityEmail = '';
     window.__dlFromCache = false;
     try { authState.email = ''; authState.password = ''; authState.newPassword = ''; authState.confirmPassword = ''; } catch (e) {}
@@ -889,7 +904,7 @@
     originalRenderSidebar.apply(this, arguments);
     var emailNode = document.querySelector('.profile-email');
     /* Until the session resolves, keep the cached email (never blank it). */
-    if (emailNode) emailNode.textContent = window.__dlIdentityEmail || (user && user.email) || '';
+    if (emailNode) emailNode.textContent = (user && user.email) || window.__dlIdentityEmail || '';
   };
   paneGeneral = function (pane, close) {
     originalPaneGeneral(pane, close);
@@ -943,11 +958,14 @@
     if (nextName && nextName !== previousName) updates.full_name = nextName;
     if (nextAvatar !== undefined && nextAvatar !== previousAvatar) updates.avatar_url = nextAvatar || null;
     if (!client || !user || !Object.keys(updates).length) return;
-    client.auth.updateUser({data:updates}).then(function (result) {
-      if (result.error) console.warn('Name metadata update failed:', result.error.message);
-      else if (result.data && result.data.user && user && result.data.user.id === user.id)
-        user = result.data.user;
-    }).catch(function (error) { console.warn('Name metadata update failed:', error); });
+    var f = {};
+    if (updates.full_name) f.name = updates.full_name;
+    if ('avatar_url' in updates) { if (updates.avatar_url) f.avatar = updates.avatar_url; else f.clearAvatar = true; }
+    /* The shared profile: Shelf shows the change at once. */
+    saveAccountProfile(f).then(function () { renderSidebar(); writeIdentity(); }).catch(function (error) {
+      console.warn('Profile update failed:', error && error.message || error);
+      if (typeof toast === 'function') toast('Couldn’t save your profile. Try again.');
+    });
   });
 
   /* Cloud accounts must never lose data through a legacy demo reset action. */

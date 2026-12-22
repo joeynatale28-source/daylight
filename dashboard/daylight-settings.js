@@ -13,7 +13,7 @@
     "weekStart", "timeFormat", "dateFormat", "defaultDuration", "defaultCalendarId",
     "defaultReminder", "density", "showWeekends", "weekNumbers", "showDeclined",
     "tzLabel", "notifSound", "quietEnabled", "quietStart", "quietEnd", "summaryTime",
-    "workDays", "workStart", "workEnd", "useDeviceTz", "themeMode",
+    "workDays", "workStart", "workEnd", "useDeviceTz", "themeMode", "accent",
     "firstName", "profileName", "reduceMotion", "remind15", "dailySummary",
     "sidebarRail", "avatarUrl", "birthday", "customColors", "defaultView", "view"
     /* "view"/"prevView" are deliberately NOT transactional (11.6):
@@ -112,7 +112,7 @@
       ".settings-savebar .savebar-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto}",
       ".settings-savebar button{border:0;border-radius:999px;font:inherit;padding:8px 13px;white-space:nowrap;cursor:pointer}",
       ".settings-savebar button[data-discard]{color:var(--muted);background:var(--gray-2)}",
-      ".settings-savebar button[data-save]{color:var(--on-accent);background:var(--accent)}",
+      ".settings-savebar button[data-save]{color:var(--auth-primary-text);background:var(--auth-primary-bg);font-weight:600}",
       ".settings-savebar button[data-save]{display:inline-flex;align-items:center;gap:6px}.settings-savebar button[data-save] .save-check{display:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;opacity:0}",
       ".settings-savebar.is-saved button[data-save]{background:#218838!important;color:#fff!important}",
       ".settings-savebar.is-saved button[data-save] .save-check{display:block;opacity:1;animation:settingsCheckDraw 260ms ease forwards}",
@@ -463,7 +463,7 @@
     var identity = el('<div class="set-group dl-identity">' +
       '<div class="dl-identity-grid"><div class="dl-profile-photo"><div class="dl-profile-avatar" aria-label="Profile photo"></div></div>' +
       '<label class="dl-idf"><span class="dl-idf-key">Full name</span><input id="profileFullName" class="dl-idf-input" maxlength="80" autocomplete="name" required></label>' +
-      '<div class="dl-idf"><span class="dl-idf-key">Email</span><div class="dl-idf-lock" title="Your sign-in address. It can’t be changed here.">' + icon("lock", 14) + '<span data-email></span></div></div></div>' +
+      '<div class="dl-idf"><span class="dl-idf-key">Email</span><div class="dl-idf-lock" title="Your sign-in address for Daylight and Shelf. Change it under Security.">' + icon("lock", 14) + '<span data-email></span></div></div></div>' +
       '<div class="dl-profile-photo-actions"><button type="button" class="btn-ghost dl-btn-sm" data-upload>Upload photo</button><button type="button" class="btn-ghost dl-btn-sm" data-remove>Remove photo</button></div>' +
       '<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>' +
       '<div class="dl-profile-status" role="status" aria-live="polite"></div>' +

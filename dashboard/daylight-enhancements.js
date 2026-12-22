@@ -36,7 +36,7 @@ function showWorkspaceLoading(){
  if(!shell){
   shell=document.createElement("div");shell.id="dlWorkspaceLoading";
   shell.setAttribute("role","status");shell.setAttribute("aria-label","Loading calendar");
-  shell.innerHTML='<span class="dl-loading-spinner" aria-hidden="true"></span>';
+  shell.innerHTML=window.__dlLoadingHTML?window.__dlLoadingHTML():'';
  }
  shell.dataset.startedAt=String(canvasGate.startedAt);
  shell.classList.remove("is-exiting");

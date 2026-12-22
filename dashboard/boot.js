@@ -23,10 +23,23 @@
       (function () {
         var theme = "dark", mode = "system", boot = { hint: false, snap: null };
         try { mode = localStorage.getItem("daylight-theme-mode") || "system"; } catch (e) {}
+        /* The look shared with Shelf (theme + accent, cookie jn-look on joeynatale.com, see daylight-look.js): it wins, so Daylight opens in the theme Shelf was just set to. */
+        var look = null;
+        try { var lm = document.cookie.match(/(?:^|;\s*)jn-look=([^;]*)/); if (lm) { var lp = decodeURIComponent(lm[1]).split("|"); if (["system", "light", "dark"].indexOf(lp[0]) !== -1) { look = lp; mode = lp[0]; } } } catch (e) {}
         try {
           var light = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
           theme = mode === "light" ? "light" : mode === "dark" ? "dark" : (light ? "light" : "dark");
           document.documentElement.setAttribute("data-theme", theme);
+          window.__dlBootMode = mode;
+          /* the shared accent, before anything paints (an accent that would vanish on this background uses the text color) */
+          if (look && /^#[0-9A-Fa-f]{6}$/.test(look[1] || "")) {
+            var hx = look[1], lu = function (h) { var f = function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(1) + 0.7152 * f(3) + 0.0722 * f(5); };
+            var bgL = theme === "light" ? 1 : lu("#121212"), aL = lu(hx), low = (Math.max(aL, bgL) + 0.05) / (Math.min(aL, bgL) + 0.05) < 1.6;
+            if (low) hx = theme === "light" ? "#171717" : "#E0E0E0";
+            document.documentElement.style.setProperty("--accent", hx);
+            document.documentElement.style.setProperty("--on-accent", 1.05 / (lu(hx) + 0.05) >= 3 ? "#FFFFFF" : "#141414");
+            document.documentElement.setAttribute("data-accent", low ? "low" : "ok");
+          }
         } catch (e) {}
         try {
           var session = JSON.parse(localStorage.getItem("sb-pqnhcxtbaadzchtfufit-auth-token") || "null");
