@@ -1086,6 +1086,59 @@
       /* Public-sounding sidebar entries (Support heading, Support Center, Admin, Documentation, Help center, and the sidebar Settings row they anchor to)
          are hidden for Joey's internal use. Their code, routes (/dashboard/support, /dashboard/admin) and data stay. To bring them back, set this to true. */
       if (typeof window.DAYLIGHT_SHOW_PUBLIC_NAV === "undefined") window.DAYLIGHT_SHOW_PUBLIC_NAV = false;   /* set in dashboard/flags.js */
+      /* Daylight / Shelf / Letter: a small dropdown from the sidebar brand row. Plain links, no app-switcher chrome elsewhere. */
+      var appSwitchEl = null;
+      function closeAppSwitch(refocus) {
+        if (!appSwitchEl) return;
+        var node = appSwitchEl, btn = node._btn; appSwitchEl = null;
+        document.removeEventListener("mousedown", node._out, true); document.removeEventListener("keydown", node._key, true);
+        if (btn) { btn.setAttribute("aria-expanded", "false"); if (refocus) btn.focus(); }
+        if (window.daylightExit) window.daylightExit(node); else node.remove();
+      }
+      function openAppSwitch(btn) {
+        if (appSwitchEl) { closeAppSwitch(true); return; }
+        closeMenu(); closePopover();
+        var apps = [
+          { id: "daylight", name: "Daylight", sub: "Calendar", href: null,
+            mark: '<svg viewBox="0 0 512 512" aria-hidden="true"><g fill="currentColor"><path d="M96 336a160 160 0 0 1 320 0z"/><rect x="64" y="368" width="384" height="24"/></g></svg>' },
+          { id: "shelf", name: "Shelf", sub: "Files and photos", href: "https://drive.joeynatale.com/",
+            mark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.6 6.8c0-.9.7-1.6 1.6-1.6h4.2c.6 0 1 .2 1.3.7l.9 1.3h5.2c.9 0 1.6.7 1.6 1.6v7.4c0 .9-.7 1.6-1.6 1.6H6.2c-.9 0-1.6-.7-1.6-1.6z"/></svg>' },
+          { id: "letter", name: "Letter", sub: "Mail", href: "https://mail.joeynatale.com/",
+            mark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 7.2c0-1 .8-1.7 1.7-1.7h12.6c1 0 1.7.8 1.7 1.7v.4l-8 5-8-5zM4 10.1l8 5 8-5v6.7c0 1-.8 1.7-1.7 1.7H5.7c-1 0-1.7-.8-1.7-1.7z"/></svg>' }
+        ];
+        var pop = el('<div class="dl-appswitch" role="menu" aria-label="Switch app"></div>');
+        apps.forEach(function (a) {
+          var cur = a.id === "daylight";
+          var it = el('<' + (a.href ? 'a href="' + a.href + '"' : 'button type="button"') + ' class="dl-as-item' + (cur ? " is-current" : "") + '" role="menuitemradio" aria-checked="' + cur + '" tabindex="-1">' +
+            '<span class="dl-as-logo dl-as-' + a.id + '">' + a.mark + '</span>' +
+            '<span class="dl-as-text"><span class="dl-as-name">' + a.name + '</span><span class="dl-as-sub">' + a.sub + '</span></span>' +
+            '<span class="dl-as-check" aria-hidden="true">' + (cur ? icon("check", 16) : "") + '</span></' + (a.href ? "a" : "button") + '>');
+          if (!a.href) it.addEventListener("click", function () { closeAppSwitch(true); });
+          else it.addEventListener("click", function () { closeAppSwitch(false); });
+          pop.appendChild(it);
+        });
+        document.body.appendChild(pop);
+        var r = btn.getBoundingClientRect(), row = btn.closest(".brand-row").getBoundingClientRect();
+        pop.style.left = Math.max(8, row.left) + "px"; pop.style.top = (row.bottom + 4) + "px";
+        pop.style.minWidth = Math.max(232, row.width) + "px";
+        btn.setAttribute("aria-expanded", "true");
+        var items = Array.prototype.slice.call(pop.querySelectorAll(".dl-as-item"));
+        function focusAt(i) { items[(i + items.length) % items.length].focus(); }
+        pop._btn = btn;
+        pop._out = function (e) { if (!pop.contains(e.target) && !btn.contains(e.target)) closeAppSwitch(false); };
+        pop._key = function (e) {
+          var i = items.indexOf(document.activeElement);
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeAppSwitch(true); }
+          else if (e.key === "ArrowDown") { e.preventDefault(); focusAt(i + 1); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); focusAt(i < 0 ? -1 : i - 1); }
+          else if (e.key === "Home") { e.preventDefault(); focusAt(0); }
+          else if (e.key === "End") { e.preventDefault(); focusAt(-1); }
+          else if (e.key === "Tab") { closeAppSwitch(false); }
+        };
+        document.addEventListener("mousedown", pop._out, true); document.addEventListener("keydown", pop._key, true);
+        appSwitchEl = pop;
+        focusAt(0);
+      }
       function renderSidebar() {
         sidebarEl.classList.toggle("rail", state.sidebarRail);
         sidebarEl.innerHTML = "";
@@ -1095,6 +1148,7 @@
               '<span class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="38" height="38"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="38" height="38"></span>' +
               '<span class="rail-hide brand-text"><span class="brand-name">Daylight</span><span class="brand-sub">Personal calendar</span></span>' +
             '</button>' +
+            (state.sidebarRail ? "" : '<button type="button" class="icon-btn dl-switch-btn" id="appSwitchBtn" title="Switch app" aria-label="Switch app" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5 8 3.5l3 3M5 9.5l3 3 3-3"/></svg></button>') +
             (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
           "</div>"
         );
@@ -1108,6 +1162,8 @@
             state.cursor = sod(TODAY); state.selected = sod(TODAY); renderAll(false);
           }
         });
+        var switchBtn=brand.querySelector("#appSwitchBtn");
+        if(switchBtn)switchBtn.addEventListener("click",function(e){e.stopPropagation();openAppSwitch(switchBtn)});
         var collapseButton=brand.querySelector("#collapseBtn");
         if(collapseButton)collapseButton.addEventListener("click", function () {
           state.sidebarRail = true; renderSidebar();
