@@ -1,7 +1,7 @@
 import {launch} from './harness.mjs';
 let bad=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)bad=1};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-for(const theme of ['light','dark']) for(const rail of [false,true]){
+for(const theme of ['light','dark']) for(const rail of [false]){
  const tag=theme+(rail?' rail':' expanded');
  const app=await launch({width:1440,height:900,theme});await app.load();const p=app.page;
  if(rail){await p.click('#collapseBtn');await wait(300);}
@@ -28,4 +28,14 @@ for(const theme of ['light','dark']) for(const rail of [false,true]){
  ok(await p.evaluate(()=>!document.querySelector('.dl-appmenu')),tag+' outside click closes');
  await app.close();
 }
+for(const theme of ['light','dark']){
+ const app=await launch({width:1440,height:900,theme});await app.load();const p=app.page;
+ await p.click('#collapseBtn');await wait(300);
+ ok(await p.evaluate(()=>!document.getElementById('appSwitchBtn')),theme+' collapsed: no chevron button');
+ await p.click('#sidebar .logo-tile');await wait(200);
+ ok(await p.evaluate(()=>!document.querySelector('.dl-appmenu')),theme+' collapsed: logo opens no menu');
+ await app.close();}
+{const app=await launch({width:800,height:700,theme:'light'});await app.load();const p=app.page;
+ ok(await p.evaluate(()=>getComputedStyle(document.getElementById('appSwitchBtn')).display==='none'),'tablet auto-collapsed: chevron hidden');
+ await p.click('#sidebar .logo-tile');await wait(200);ok(await p.evaluate(()=>!document.querySelector('.dl-appmenu')),'tablet: logo opens no menu');await app.close();}
 console.log(bad?'SWITCH FAIL':'SWITCH OK');process.exit(bad);

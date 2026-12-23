@@ -2330,3 +2330,15 @@ body.reduce-motion .icon-btn:active, body.reduce-motion .create-main:active, bod
 @media (prefers-reduced-motion: reduce) { .dl-appmenu { animation: none; } }
 body.reduce-motion .dl-appmenu { animation: none; }
 #sidebar.rail .brand-row { min-height: 0; padding-bottom: 6px; }
+
+/* the app switcher exists only in the expanded sidebar */
+#sidebar.rail .app-switch { display: none; }
+#sidebar.rail .brand-switch { cursor: default; }
+#sidebar.rail .brand-switch:hover { background: none; }
+#sidebar.rail .brand-switch .brand-home { cursor: pointer; }
+#sidebar.rail .brand-switch .brand-home:hover { background: var(--hover); }
+@media (max-width: 899px) and (min-width: 640px) {
+  #sidebar .app-switch { display: none; }
+  #sidebar .brand-switch { cursor: default; } #sidebar .brand-switch:hover { background: none; }
+  #sidebar .brand-switch .brand-home { cursor: pointer; } #sidebar .brand-switch .brand-home:hover { background: var(--hover); }
+}
