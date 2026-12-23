@@ -60,7 +60,7 @@ const STUB=`(function(){
   then(done){var rows=((window.__tbl&&window.__tbl[table])||[]).filter(function(r){return q._f.every(function(f){return f[0]==='eq'?r[f[1]]===f[2]:(r[f[1]]==null)===(f[2]==null)})});if(q._u2&&table==='mcp_grants')rows.forEach(function(r){Object.assign(r,q._u2)});return Promise.resolve({data:rows,error:null}).then(done)}};return q}
  var client={auth:{getSession:function(){return Promise.resolve({data:{session:session},error:null})},
    getUser:function(){return Promise.resolve({data:{user:session&&session.user},error:null})},
-   updateUser:function(a){window.__metaUpdates=(window.__metaUpdates||[]).concat([a&&a.data]);return Promise.resolve({data:{user:user},error:null})},
+   updateUser:function(a){window.__metaUpdates=(window.__metaUpdates||[]).concat([a&&a.data]);var who=(window.daylightCloud&&window.daylightCloud.user)||user;return Promise.resolve({data:{user:Object.assign({},who,{user_metadata:Object.assign({},who.user_metadata,a&&a.data)})},error:null})},
    resetPasswordForEmail:function(e){window.__resetCalls=(window.__resetCalls||[]).concat([e]);return Promise.resolve({data:{},error:null})},
    signOut:function(){return Promise.resolve({})},
    signUp:function(a){window.__authCalls=(window.__authCalls||[]).concat([{fn:'signUp',a:a}]);var m=window.__signUpMode||'confirm';if(m==='closed')return Promise.resolve({data:{},error:{message:'Signups not allowed for this project'}});if(m==='exists')return Promise.resolve({data:{user:{id:'x',identities:[]},session:null},error:null});return Promise.resolve({data:{user:{id:'n1',identities:[{}]},session:null},error:null})},
