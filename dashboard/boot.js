@@ -23,10 +23,14 @@
       (function () {
         var theme = "dark", mode = "system", boot = { hint: false, snap: null };
         try { mode = localStorage.getItem("daylight-theme-mode") || "system"; } catch (e) {}
+        /* the look shared with Letter and Shelf (look.js) wins, so switching apps never flashes the other theme */
+        var look = window.JNLook && window.JNLook.boot();
+        if (look) mode = look.mode;
         try {
           var light = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
           theme = mode === "light" ? "light" : mode === "dark" ? "dark" : (light ? "light" : "dark");
           document.documentElement.setAttribute("data-theme", theme);
+          if (look) window.JNLook.paint(look.accent);
         } catch (e) {}
         try {
           var session = JSON.parse(localStorage.getItem("sb-pqnhcxtbaadzchtfufit-auth-token") || "null");

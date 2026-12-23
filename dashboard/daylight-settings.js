@@ -13,7 +13,7 @@
     "weekStart", "timeFormat", "dateFormat", "defaultDuration", "defaultCalendarId",
     "defaultReminder", "density", "showWeekends", "weekNumbers", "showDeclined",
     "tzLabel", "notifSound", "quietEnabled", "quietStart", "quietEnd", "summaryTime",
-    "workDays", "workStart", "workEnd", "useDeviceTz", "themeMode",
+    "workDays", "workStart", "workEnd", "useDeviceTz", "themeMode", "accent",
     "firstName", "profileName", "reduceMotion", "remind15", "dailySummary",
     "sidebarRail", "avatarUrl", "birthday", "customColors", "defaultView", "view"
     /* "view"/"prevView" are deliberately NOT transactional (11.6):
