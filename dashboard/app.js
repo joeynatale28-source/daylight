@@ -1099,7 +1099,7 @@
         if (!appSwitchEl) return;
         var node = appSwitchEl, btn = node._btn; appSwitchEl = null;
         document.removeEventListener("mousedown", node._out, true); document.removeEventListener("keydown", node._key, true);
-        if (btn) { btn.setAttribute("aria-expanded", "false"); var bs0 = btn.closest(".brand-switch"); if (bs0) bs0.classList.remove("is-open"); if (refocus) btn.focus(); }
+        if (btn) { btn.setAttribute("aria-expanded", "false"); var hb0 = btn.closest(".brand-switch"); if (hb0 && hb0.querySelector(".brand-home")) hb0.querySelector(".brand-home").setAttribute("aria-expanded", "false"); var bs0 = btn.closest(".brand-switch"); if (bs0) bs0.classList.remove("is-open"); if (refocus) { var hb = btn.closest(".brand-switch"); (hb && hb.querySelector(".brand-home") || btn).focus(); } }
         node.remove();
       }
       function openAppSwitch(btn) {
@@ -1116,11 +1116,12 @@
           pop.appendChild(it);
         });
         document.body.appendChild(pop);
-        btn.setAttribute("aria-expanded", "true"); var bs1 = btn.closest(".brand-switch"); if (bs1) bs1.classList.add("is-open");
-        var side = btn.closest("#sidebar"), cb = side ? side.getBoundingClientRect() : { left: 0, right: innerWidth };
-        var r = btn.getBoundingClientRect(), mw = pop.offsetWidth, lo = Math.max(8, cb.left + 8), hi = Math.min(innerWidth - 8, cb.right - 8);
-        var x = r.left; if (x + mw > hi) x = hi - mw; if (x < lo) x = lo;
-        pop.style.left = x + "px"; pop.style.top = (r.bottom + 4) + "px";
+        btn.setAttribute("aria-expanded", "true"); var hb1 = btn.closest(".brand-switch"); if (hb1 && hb1.querySelector(".brand-home")) hb1.querySelector(".brand-home").setAttribute("aria-expanded", "true"); var bs1 = btn.closest(".brand-switch"); if (bs1) bs1.classList.add("is-open");
+        /* aligned with the brand block: the menu's left edge is the block's left edge (what lights up on hover), directly below it */
+        var blk = btn.closest(".brand-switch") || btn, r = blk.getBoundingClientRect(), mw = pop.offsetWidth, mh = pop.offsetHeight;
+        var x = Math.max(8, Math.min(r.left, innerWidth - 8 - mw)), y = r.bottom + 4;
+        if (y + mh > innerHeight - 8) y = Math.max(8, innerHeight - 8 - mh);
+        pop.style.left = x + "px"; pop.style.top = y + "px";
         var items = Array.prototype.slice.call(pop.querySelectorAll(".dl-am-item"));
         function focusAt(i) { items[(i + items.length) % items.length].focus(); }
         pop._btn = btn;
@@ -1144,27 +1145,18 @@
         var brand = el(
           '<div class="brand-row">' +
             '<div class="brand-switch">' +
-            '<button type="button" class="brand-home" aria-label="' + (state.sidebarRail ? "Daylight home" : "Switch app") + '" title="' + (state.sidebarRail ? "Daylight home" : "Switch app") + '"' + (state.sidebarRail ? "" : ' aria-haspopup="menu" aria-expanded="false"') + '>' +
+            '<button type="button" class="brand-home" aria-label="Switch app" title="Switch app" aria-haspopup="menu" aria-expanded="false">' +
               '<span class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="38" height="38"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="38" height="38"></span>' +
               '<span class="rail-hide brand-text"><span class="brand-name">Daylight</span><span class="brand-sub">Personal calendar</span></span>' +
             '</button>' +
-            (state.sidebarRail ? "" : '<button type="button" class="app-switch" id="appSwitchBtn" title="Switch app" aria-label="Switch app" aria-haspopup="menu" aria-expanded="false">' + icon("switch", 16) + "</button>") +
+            '<button type="button" class="app-switch" id="appSwitchBtn" title="Switch app" aria-label="Switch app" aria-haspopup="menu" aria-expanded="false">' + icon("switch", 16) + "</button>" +
             '</div>' +
             (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
           "</div>"
         );
-        /* Expanded sidebar: the whole brand block (logo, name, subtitle, chevrons) opens the app switcher.
-           Collapsed (icon rail, or the auto-collapsed tablet width): no switcher, the logo is "home" again: it returns to the calendar
-           (and to today when already there). Navigation only: nothing is re-fetched. */
+        /* The whole brand block (logo, name, subtitle, chevrons) opens the app switcher. */
         var switchBtn=brand.querySelector("#appSwitchBtn"), brandBlock=brand.querySelector(".brand-switch");
-        brandBlock.addEventListener("click",function(e){
-          e.stopPropagation();
-          var collapsed = state.sidebarRail || !switchBtn || window.matchMedia("(max-width: 899px) and (min-width: 640px)").matches;
-          if (!collapsed) { openAppSwitch(switchBtn); return; }
-          closeMenu(); closePopover(); closeDrawer();
-          if (state.section !== "calendar") { state.section = "calendar"; renderAll(true, 1); }
-          else { state.cursor = sod(TODAY); state.selected = sod(TODAY); renderAll(false); }
-        });
+        brandBlock.addEventListener("click",function(e){e.stopPropagation();openAppSwitch(switchBtn)});
         var collapseButton=brand.querySelector("#collapseBtn");
         if(collapseButton)collapseButton.addEventListener("click", function () {
           state.sidebarRail = true; renderSidebar();
