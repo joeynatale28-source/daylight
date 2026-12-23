@@ -558,7 +558,7 @@
       lastSaved = serialized;
       if (committedSerialized === serialized) committedSerialized = null;
       cacheWorkspace(saveUser,JSON.parse(serialized),revision);
-      status('Saved to cloud');
+      status('Saved to cloud'); pushSharedTheme();
     } catch (error) {
       console.error('Daylight save failed', error);
       status('Save failed — retrying', true);
@@ -617,6 +617,7 @@
         var shared = await Promise.race([fetchAccountProfile(account), new Promise(function (r) { setTimeout(function () { r(null); }, 2500); })]);
         if (seq !== sessionSequence) return;
         applyAccountProfile(shared, false);
+        applySharedTheme(account.user_metadata);
         startProfileSync(account);
       } catch (e) { /* the profile sync must never block loading */ }
       lastSaved = JSON.stringify(workspace());
@@ -637,7 +638,7 @@
       writeIdentity();
       document.dispatchEvent(new Event('daylight:workspace-ready'));
       document.body.classList.remove('booting');
-      status('Saved to cloud');
+      status('Saved to cloud'); pushSharedTheme();
       authState.password = '';
       authState.newPassword = '';
       authState.confirmPassword = '';
@@ -655,6 +656,21 @@
      public.account_profiles (id, email, full_name, avatar_url) is the shared record. Edits in any app go through the account's
      auth metadata (Daylight already does this), a database trigger copies them into account_profiles, and every app reads it
      back: once at load, live over Realtime, and again whenever the tab regains focus (in case a socket dropped). */
+  /* Theme preference shared by Daylight, Shelf and Letter: auth user metadata key "ui_theme" ("system" | "light" | "dark"). Read at load and on focus, written after the person saves a change. */
+  var themeSynced = '';
+  function applySharedTheme(meta) {
+    var v = meta && meta.ui_theme;
+    if (v !== 'system' && v !== 'light' && v !== 'dark') return;
+    themeSynced = v;
+    if (state.themeMode === v) return;
+    state.themeMode = v;
+    try { applyTheme(); renderAll(false); } catch (e) {}
+  }
+  function pushSharedTheme() {
+    if (!user || !state.themeMode || state.themeMode === themeSynced) return;
+    var want = state.themeMode;
+    window.daylightCloud.updateProfileMetadata({ ui_theme: want }).then(function () { themeSynced = want; }, function () {});
+  }
   var profileChannel = null, profilePoll = 0, profileUid = '', profileRefetch = null, profileListening = false;
   function applyAccountProfile(p, rerender) {
     if (!p || !user || p.id !== user.id) return false;
@@ -692,7 +708,7 @@
   function startProfileSync(account) {
     if (profileUid === account.id && profileChannel) return;
     stopProfileSync(); profileUid = account.id;
-    function refetch() { if (!user || user.id !== account.id) return; fetchAccountProfile(account).then(function (p) { applyAccountProfile(p, true); }, function () {}); }
+    function refetch() { if (!user || user.id !== account.id) return; fetchAccountProfile(account).then(function (p) { applyAccountProfile(p, true); }, function () {}); try { client.auth.getUser().then(function (r) { if (r && r.data && r.data.user && user && r.data.user.id === user.id) applySharedTheme(r.data.user.user_metadata); }, function () {}); } catch (e) {} }
     try {
       profileChannel = client.channel('account-profile-' + account.id)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'account_profiles', filter: 'id=eq.' + account.id }, function (payload) { applyAccountProfile(payload && payload.new, true); })

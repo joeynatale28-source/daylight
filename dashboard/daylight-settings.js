@@ -293,6 +293,40 @@
       setActive(id);
       if (smooth && !calm) pane.scrollTo({ top: top, behavior: "smooth" }); else pane.scrollTop = top;
     }
+    /* Search settings: hides the sections, groups and rows that don't match; Enter jumps to the first match, Escape clears */
+    var findWrap = el('<div class="sr-find"><span class="sr-find-ic" aria-hidden="true">' + icon("search", 15) + '</span><input type="search" class="sr-find-input" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false"><span class="sr-none" hidden>No matching settings</span></div>');
+    rail.appendChild(findWrap);
+    var findInput = findWrap.querySelector("input");
+    function applyFind() {
+      if (!dlg.style.minHeight) dlg.style.minHeight = dlg.offsetHeight + "px";
+      var q = findInput.value.trim().toLowerCase(), words = q ? q.split(/\s+/) : [], any = false, firstSec = null;
+      function has(node) { var t = (node.textContent + " " + Array.prototype.map.call(node.querySelectorAll("input,select,button"), function (n) { return (n.getAttribute("aria-label") || "") + " " + (n.value || ""); }).join(" ")).toLowerCase(); return words.every(function (w) { return t.indexOf(w) !== -1; }); }
+      SECS.forEach(function (sx) {
+        var sec = secEls[sx[0]]; if (!sec) return;
+        var rows = sec.querySelectorAll(".set-row,.switch-row,.theme-cards,.set-helper,.dl-identity-grid,.set-group-body > *");
+        var hit = !q || has(sec), secHit = false;
+        sec.querySelectorAll(".set-group").forEach(function (g) {
+          var items = g.querySelectorAll(".set-row,.switch-row"), gHit = !q;
+          if (q) {
+            var rowHits = 0; items.forEach(function (r) { if (has(r)) rowHits++; });
+            gHit = has(g);
+            /* narrow to the matching rows only when some row matched on its own; a title/card match keeps the whole group */
+            items.forEach(function (r) { r.hidden = rowHits > 0 && !has(r); });
+          } else items.forEach(function (r) { r.hidden = false; });
+          g.hidden = !gHit; if (gHit) secHit = true;
+        });
+        if (!q) secHit = true;
+        sec.hidden = !secHit; if (railBtns[sx[0]]) railBtns[sx[0]].hidden = !secHit;
+        if (secHit) { any = true; if (!firstSec) firstSec = sx[0]; }
+      });
+      findWrap.querySelector(".sr-none").hidden = any || !q;
+      return firstSec;
+    }
+    findInput.addEventListener("input", applyFind);
+    findInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { var f = applyFind(); if (f) { e.preventDefault(); goTo(f, true); } }
+      else if (e.key === "Escape" && findInput.value) { e.stopPropagation(); findInput.value = ""; applyFind(); }
+    });
     SECS.forEach(function (sx) {
       var btn = el('<button class="sr-item' + (settingsState.section === sx[0] ? " active" : "") + '" data-sec-nav="' + sx[0] + '">' + icon(sx[1], 17) + "<span>" + sx[2] + "</span></button>");
       btn.addEventListener("click", function () { markDirty(); goTo(sx[0], true); markDirty(); });

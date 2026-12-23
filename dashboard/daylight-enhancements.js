@@ -36,7 +36,7 @@ function showWorkspaceLoading(){
  if(!shell){
   shell=document.createElement("div");shell.id="dlWorkspaceLoading";
   shell.setAttribute("role","status");shell.setAttribute("aria-label","Loading calendar");
-  shell.innerHTML='<span class="dl-loading-spinner" aria-hidden="true"></span>';
+  shell.innerHTML='<div class="dl-shell-progress" aria-hidden="true"><span></span></div><div class="dl-shell-head"><b class="dl-shell-title"></b><span class="dl-shell-updating">Updating…</span></div><div class="dl-shell-dows"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="dl-shell-grid">'+Array(36).join('<div class="dl-shell-cell"><b></b></div>')+'</div>';
  }
  shell.dataset.startedAt=String(canvasGate.startedAt);
  shell.classList.remove("is-exiting");
@@ -59,7 +59,7 @@ function tryRevealCanvas(){
  const fonts=document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready.catch(()=>null),new Promise(resolve=>setTimeout(resolve,1500))]):Promise.resolve();
  fonts.then(()=>{
   if(token!==canvasGate.token||!canvasGate.active)return;
-  const remaining=Math.max(0,1000-(performance.now()-canvasGate.startedAt));
+  const remaining=Math.max(0,300-(performance.now()-canvasGate.startedAt));
   clearTimeout(canvasGate.timer);
   canvasGate.timer=setTimeout(()=>{
    if(token!==canvasGate.token||!canvasGate.active)return;

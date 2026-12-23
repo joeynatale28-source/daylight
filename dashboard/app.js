@@ -1088,6 +1088,8 @@
          are hidden for Joey's internal use. Their code, routes (/dashboard/support, /dashboard/admin) and data stay. To bring them back, set this to true. */
       if (typeof window.DAYLIGHT_SHOW_PUBLIC_NAV === "undefined") window.DAYLIGHT_SHOW_PUBLIC_NAV = false;   /* set in dashboard/flags.js */
       /* Daylight / Shelf / Letter: the same small menu Letter shows from its brand row. Names and marks only; the app you are in is ticked. */
+      /* Daylight's mark at sidebar size: the dome and its horizon line, drawn with a slightly heavier line and clear space so it never reads as a cropped half-disc. Colour follows the theme (black light / white dark). */
+      var DL_MARK_SVG = '<svg class="dl-mark" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true" focusable="false"><path d="M100 330a156 156 0 0 1 312 0z"/><rect x="64" y="362" width="384" height="38" rx="3"/></svg>';
       var APP_MARKS = {
         daylight: '<path d="M96 336a160 160 0 0 1 320 0z"/><rect x="64" y="368" width="384" height="24"/>',
         shelf: '<rect x="136" y="120" width="240" height="56" rx="8"/><rect x="112" y="200" width="288" height="56" rx="8"/><rect x="136" y="280" width="240" height="56" rx="8"/><rect x="64" y="368" width="384" height="24"/>',
@@ -1099,7 +1101,7 @@
         if (!appSwitchEl) return;
         var node = appSwitchEl, btn = node._btn; appSwitchEl = null;
         document.removeEventListener("mousedown", node._out, true); document.removeEventListener("keydown", node._key, true);
-        if (btn) { btn.setAttribute("aria-expanded", "false"); var hb0 = btn.closest(".brand-switch"); if (hb0 && hb0.querySelector(".brand-home")) hb0.querySelector(".brand-home").setAttribute("aria-expanded", "false"); var bs0 = btn.closest(".brand-switch"); if (bs0) bs0.classList.remove("is-open"); if (refocus) { var hb = btn.closest(".brand-switch"); (hb && hb.querySelector(".brand-home") || btn).focus(); } }
+        if (btn) { btn.setAttribute("aria-expanded", "false"); btn.classList.remove("is-open"); if (refocus) btn.focus(); }
         node.remove();
       }
       function openAppSwitch(btn) {
@@ -1116,16 +1118,16 @@
           pop.appendChild(it);
         });
         document.body.appendChild(pop);
-        btn.setAttribute("aria-expanded", "true"); var hb1 = btn.closest(".brand-switch"); if (hb1 && hb1.querySelector(".brand-home")) hb1.querySelector(".brand-home").setAttribute("aria-expanded", "true"); var bs1 = btn.closest(".brand-switch"); if (bs1) bs1.classList.add("is-open");
+        btn.setAttribute("aria-expanded", "true"); btn.classList.add("is-open");
         /* aligned with the brand block: the menu's left edge is the block's left edge (what lights up on hover), directly below it */
-        var blk = btn.closest(".brand-switch") || btn, r = blk.getBoundingClientRect(), mw = pop.offsetWidth, mh = pop.offsetHeight;
+        var r = btn.getBoundingClientRect(), mw = pop.offsetWidth, mh = pop.offsetHeight;
         var x = Math.max(8, Math.min(r.left, innerWidth - 8 - mw)), y = r.bottom + 4;
         if (y + mh > innerHeight - 8) y = Math.max(8, innerHeight - 8 - mh);
         pop.style.left = x + "px"; pop.style.top = y + "px";
         var items = Array.prototype.slice.call(pop.querySelectorAll(".dl-am-item"));
         function focusAt(i) { items[(i + items.length) % items.length].focus(); }
         pop._btn = btn;
-        pop._out = function (e) { var bs = btn.closest(".brand-switch"); if (!pop.contains(e.target) && !(bs && bs.contains(e.target))) closeAppSwitch(false); };
+        pop._out = function (e) { if (!pop.contains(e.target) && !btn.contains(e.target)) closeAppSwitch(false); };
         pop._key = function (e) {
           var i = items.indexOf(document.activeElement);
           if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeAppSwitch(true); }
@@ -1144,28 +1146,17 @@
         sidebarEl.innerHTML = "";
         var brand = el(
           '<div class="brand-row">' +
-            '<div class="brand-switch">' +
-            '<button type="button" class="brand-home" aria-label="' + (state.sidebarRail ? "Daylight home" : "Switch app") + '" title="' + (state.sidebarRail ? "Daylight home" : "Switch app") + '"' + (state.sidebarRail ? "" : ' aria-haspopup="menu" aria-expanded="false"') + '>' +
-              '<span class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="38" height="38"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="38" height="38"></span>' +
+            '<button type="button" class="brand-switch" id="appSwitchBtn" title="Switch app" aria-label="Switch app: Daylight, Personal calendar" aria-haspopup="menu" aria-expanded="false">' +
+              '<span class="logo-tile">' + DL_MARK_SVG + '</span>' +
               '<span class="rail-hide brand-text"><span class="brand-name">Daylight</span><span class="brand-sub">Personal calendar</span></span>' +
+              '<span class="app-switch-chev" aria-hidden="true">' + icon("switch", 16) + '</span>' +
             '</button>' +
-            (state.sidebarRail ? "" : '<button type="button" class="app-switch" id="appSwitchBtn" title="Switch app" aria-label="Switch app" aria-haspopup="menu" aria-expanded="false">' + icon("switch", 16) + "</button>") +
-            '</div>' +
-            (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
+            (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar" aria-label="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
           "</div>"
         );
-        /* Expanded sidebar: the whole brand block (logo, name, subtitle, chevrons) opens the app switcher.
-           Collapsed (icon rail, or the auto-collapsed tablet width): no switcher, the logo is "home" again: it returns to the calendar
-           (and to today when already there). Navigation only: nothing is re-fetched. */
-        var switchBtn=brand.querySelector("#appSwitchBtn"), brandBlock=brand.querySelector(".brand-switch");
-        brandBlock.addEventListener("click",function(e){
-          e.stopPropagation();
-          var collapsed = state.sidebarRail || !switchBtn || window.matchMedia("(max-width: 899px) and (min-width: 640px)").matches;
-          if (!collapsed) { openAppSwitch(switchBtn); return; }
-          closeMenu(); closePopover(); closeDrawer();
-          if (state.section !== "calendar") { state.section = "calendar"; renderAll(true, 1); }
-          else { state.cursor = sod(TODAY); state.selected = sod(TODAY); renderAll(false); }
-        });
+        /* ONE control: logo, name, subtitle and chevrons are a single button that opens the app switcher (expanded and collapsed). */
+        var switchBtn=brand.querySelector("#appSwitchBtn");
+        switchBtn.addEventListener("click",function(e){e.stopPropagation();openAppSwitch(switchBtn)});
         var collapseButton=brand.querySelector("#collapseBtn");
         if(collapseButton)collapseButton.addEventListener("click", function () {
           state.sidebarRail = true; renderSidebar();
@@ -1197,9 +1188,13 @@
            only — the sidebar itself never changes. The current
            section's row carries the selected fill. */
         var nav = el('<div class="side-nav"></div>');
-        var calNav = el('<button class="side-row' + (state.section === "calendar" ? " active" : "") + '" title="Calendar" aria-current="' + (state.section === "calendar") + '">' + icon("calendar", 18) + '<span class="rail-hide">Calendar</span></button>');
+        var todayEvents = 0;
+        try { todayEvents = occsInRange(sod(TODAY), addDays(sod(TODAY), 1)).length; } catch (e) {}
+        var openTasks = state.tasks.filter(function (t) { return !t.done; }).length;
+        function navCount(n, what) { return n ? '<span class="side-count" title="' + n + " " + what + '" aria-label="' + n + " " + what + '">' + (n > 99 ? "99+" : n) + "</span>" : ""; }
+        var calNav = el('<button class="side-row' + (state.section === "calendar" ? " active" : "") + '" title="Calendar' + (todayEvents ? " · " + todayEvents + (todayEvents === 1 ? " event today" : " events today") : "") + '" aria-current="' + (state.section === "calendar") + '">' + icon("calendar", 18) + '<span class="rail-hide">Calendar</span>' + navCount(todayEvents, todayEvents === 1 ? "event today" : "events today") + '</button>');
         calNav.addEventListener("click", function () { showCalendar(); });
-        var taskNav = el('<button class="side-row' + (state.section === "tasks" ? " active" : "") + '" title="Tasks" aria-current="' + (state.section === "tasks") + '">' + icon("checkSq", 18) + '<span class="rail-hide">Tasks</span>' + (state.tasks.filter(function (t) { return !t.done; }).length ? '<span class="rail-hide" style="margin-left:auto;font-size:12px;font-weight:600;color:var(--muted)">' + state.tasks.filter(function (t) { return !t.done; }).length + "</span>" : "") + "</button>");
+        var taskNav = el('<button class="side-row' + (state.section === "tasks" ? " active" : "") + '" title="Tasks' + (openTasks ? " · " + openTasks + " to do" : "") + '" aria-current="' + (state.section === "tasks") + '">' + icon("checkSq", 18) + '<span class="rail-hide">Tasks</span>' + navCount(openTasks, "open tasks") + '</button>');
         taskNav.addEventListener("click", function () { showTasks(); });
         nav.appendChild(calNav); nav.appendChild(taskNav);
         sidebarEl.appendChild(nav);
@@ -1543,7 +1538,7 @@
       function calRow(cal) {
         var row = el('<div class="cal-row"></div>');
         if (!state.sidebarRail) row.appendChild(calGrip(cal, row));
-        var chk = el('<button class="cal-check' + (cal.hidden ? " off" : "") + (isNearWhite(dotOf(cal)) ? " is-light" : "") + '" style="background:' + dotOf(cal) + ";border-color:" + dotOf(cal) + ";color:" + checkColorFor(cal.color) + '" title="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-label="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-pressed="' + (!cal.hidden) + '">' + icon("check", 13) + "</button>");
+        var chk = el('<button title="' + esc(cal.name) + (cal.hidden ? " (hidden)" : "") + '" aria-label="' + esc(cal.name) + ': ' + (cal.hidden ? "hidden, click to show" : "shown, click to hide") + '" class="cal-check' + (cal.hidden ? " off" : "") + (isNearWhite(dotOf(cal)) ? " is-light" : "") + '" style="background:' + dotOf(cal) + ";border-color:" + dotOf(cal) + ";color:" + checkColorFor(cal.color) + '" title="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-label="' + (cal.hidden ? "Show " : "Hide ") + esc(cal.name) + '" aria-pressed="' + (!cal.hidden) + '">' + icon("check", 13) + "</button>");
         chk.addEventListener("click", function () { animateCalendarToggle(cal); });
         row.appendChild(chk);
         var name = el('<span class="cal-name' + (cal.hidden ? " off" : "") + '" title="' + esc(cal.name) + '">' + esc(cal.name) + "</span>");
@@ -1768,7 +1763,7 @@
           });
           right.appendChild(moreBtn);
         }
-        right.appendChild(searchBtn); right.appendChild(notifBtn); right.appendChild(gearBtn);   /* (the header Help button is not rendered: it was always removed right after paint, which made the controls jump) */
+        right.appendChild(searchBtn); right.appendChild(notifBtn);   /* Settings opens from the account menu (and Ctrl+,), not from a header gear */   /* (the header Help button is not rendered: it was always removed right after paint, which made the controls jump) */
         hdr.appendChild(right);
       }
       var notifPanelEl = null, notifPanelAnchor = null;
@@ -3349,20 +3344,23 @@
         var pal0 = paletteEl.querySelector(".palette");
         var fbar = pal0.querySelector(".pal-filters");
         if (!fbar) {
-          fbar = el('<div class="pal-filters"><div class="dl-view-seg" role="tablist" aria-label="Date range"></div><select class="pal-cal" aria-label="Calendar"></select></div>');
+          fbar = el('<div class="pal-filters"><div class="dl-view-seg" role="tablist" aria-label="Date range"></div><button type="button" class="pal-cal" aria-haspopup="menu" aria-label="Calendar filter"><span class="pal-cal-label">All calendars</span>' + icon("chevD", 14) + '</button></div>');
           [["all", "All"], ["upcoming", "Upcoming"], ["past", "Past"]].forEach(function (x) {
             var b = el('<button type="button" role="tab" class="dl-view-seg-btn" data-s="' + x[0] + '">' + x[1] + "</button>");
             b.addEventListener("click", function () { searchOpts.scope = x[0]; searchOpts.limit = 50; drawSearch(); });
             fbar.firstChild.appendChild(b);
           });
-          var cs = fbar.querySelector("select");
-          cs.appendChild(new Option("All calendars", ""));
-          state.calendars.forEach(function (c) { cs.appendChild(new Option(c.name, c.id)); });
-          cs.addEventListener("change", function () { searchOpts.cal = cs.value; searchOpts.limit = 50; drawSearch(); });
+          var calBtn = fbar.querySelector(".pal-cal");
+          calBtn.addEventListener("click", function () {
+            var items = [{ label: "All calendars", fn: function () { searchOpts.cal = ""; searchOpts.limit = 50; drawSearch(); } }];
+            state.calendars.forEach(function (c) { items.push({ label: c.name, fn: function () { searchOpts.cal = c.id; searchOpts.limit = 50; drawSearch(); } }); });
+            openMenu(calBtn, items, { align: "right", className: "dl-pal-cal-menu" });
+          });
           pal0.insertBefore(fbar, pal0.querySelector("#palResults"));
         }
         fbar.querySelectorAll("[data-s]").forEach(function (b) { var on = b.getAttribute("data-s") === searchOpts.scope; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-        fbar.querySelector("select").value = searchOpts.cal;
+        var curCal = state.calendars.filter(function (c) { return c.id === searchOpts.cal; })[0];
+        fbar.querySelector(".pal-cal-label").textContent = curCal ? curCal.name : "All calendars";
         if (!q) {
           results.appendChild(el('<div class="empty-state" style="padding:26px 18px">' + icon("search", 24) + "<p>Start typing to search your events, tasks and calendars.</p></div>"));
           return;

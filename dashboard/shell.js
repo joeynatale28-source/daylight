@@ -20,15 +20,23 @@
             if (boot.snap.bc) document.body.className = "booting " + boot.snap.bc;
             document.documentElement.setAttribute("data-dl-snapshot", "1");
           } else {
-            var mark = '<div class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="38" height="38"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="38" height="38"></div>';
-            document.getElementById("sidebar").innerHTML = '<div class="dl-shell-sidebar" aria-hidden="true"><div class="brand-row">' + mark +
-              '<div class="rail-hide"><div class="brand-name">Daylight</div><div class="brand-sub">Personal calendar</div></div></div>' +
-              '<div class="dl-shell-pill"></div><div class="dl-shell-gap"></div>' +
-              '<div class="dl-shell-row is-active"><i></i><b></b></div><div class="dl-shell-row"><i></i><b></b></div><div class="dl-shell-grow"></div>' + (boot.identity ? boot.identity : "") + '</div>';
+            var mark = '<div class="logo-tile"><svg class="dl-mark" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M100 330a156 156 0 0 1 312 0z"/><rect x="64" y="362" width="384" height="38" rx="3"/></svg></div>';
+            /* No spinner: the sidebar and calendar are drawn as grey shapes in the real layout, with a thin progress bar and "Updating…" on top, until the real render replaces them. */
+            var miniDots = ""; for (var md = 0; md < 42; md++) miniDots += "<i></i>";
+            var skRows = ""; for (var sr = 0; sr < 3; sr++) skRows += '<div class="dl-shell-row"><i></i><b style="width:' + (96 - sr * 16) + 'px"></b></div>';
+            document.getElementById("sidebar").innerHTML = '<div class="dl-shell-sidebar" aria-hidden="true"><div class="brand-row"><div class="brand-switch-sk">' + mark +
+              '<div class="rail-hide"><div class="brand-name">Daylight</div><div class="brand-sub">Personal calendar</div></div></div></div>' +
+              '<div class="dl-shell-pill"></div>' +
+              '<div class="dl-shell-row is-active"><i></i><b></b></div><div class="dl-shell-row"><i></i><b></b></div>' +
+              '<div class="dl-shell-mini"><b class="dl-shell-minihead"></b><div class="dl-shell-minigrid">' + miniDots + '</div></div>' +
+              '<div class="dl-shell-label"><b></b></div>' + skRows + '<div class="dl-shell-grow"></div>' + (boot.identity ? boot.identity : "") + '</div>';
             var spin = document.createElement("div");
             spin.id = "dlWorkspaceLoading"; spin.setAttribute("role", "status"); spin.setAttribute("aria-label", "Loading calendar");
             spin.dataset.startedAt = String(performance.now());
-            spin.innerHTML = '<span class="dl-loading-spinner" aria-hidden="true"></span>';
+            var cells = ""; for (var ci = 0; ci < 35; ci++) { cells += '<div class="dl-shell-cell"><b></b>' + ((ci * 7 + 3) % 5 < 2 ? '<span></span>' : "") + ((ci * 11 + 1) % 7 < 2 ? '<span class="short"></span>' : "") + "</div>"; }
+            spin.innerHTML = '<div class="dl-shell-progress" aria-hidden="true"><span></span></div>' +
+              '<div class="dl-shell-head"><b class="dl-shell-title"></b><span class="dl-shell-updating">Updating…</span></div>' +
+              '<div class="dl-shell-dows"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="dl-shell-grid">' + cells + '</div>';
             document.getElementById("main").appendChild(spin);
             document.body.classList.add("dl-canvas-holding");
             window.__dlShellSpinner = true;

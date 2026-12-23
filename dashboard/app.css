@@ -2342,3 +2342,77 @@ body.reduce-motion .dl-appmenu { animation: none; }
   #sidebar .brand-switch { cursor: default; } #sidebar .brand-switch:hover { background: none; }
   #sidebar .brand-switch .brand-home { cursor: pointer; } #sidebar .brand-switch .brand-home:hover { background: var(--hover); }
 }
+
+/* ===== Brand block = ONE button (logo + name + subtitle + chevrons); collapsed: logo with the chevrons stacked under it ===== */
+#sidebar .brand-row .brand-switch { display: flex; flex-direction: row; align-items: center; gap: 12px; min-width: 0; flex: 0 1 auto; margin: -2px 0 -2px -2px; padding: 2px 8px 2px 8px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; cursor: pointer; transition: background-color 160ms var(--ease-out); }
+#sidebar .brand-row .brand-switch:hover, #sidebar .brand-row .brand-switch.is-open { background: var(--hover); }
+#sidebar .brand-row .brand-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#sidebar .brand-row .brand-switch .app-switch-chev { flex: none; display: grid; place-items: center; width: 20px; height: 32px; margin-left: 0; color: var(--muted); }
+#sidebar .brand-row .brand-switch:hover .app-switch-chev, #sidebar .brand-row .brand-switch.is-open .app-switch-chev { color: var(--text); }
+#sidebar .brand-row .brand-switch .logo-tile { width: 38px; height: 38px; overflow: visible; color: #111111; }
+[data-theme="dark"] #sidebar .brand-row .brand-switch .logo-tile { color: #ffffff; }
+#sidebar .logo-tile .dl-mark { width: 34px; height: 34px; display: block; overflow: visible; }
+/* collapsed (icon rail, and the auto-collapsed tablet width): logo over chevrons, centred, same button */
+#sidebar.rail .brand-row { flex-direction: column; align-items: center; gap: 4px; min-height: 0; padding: 0 0 6px; justify-content: center; }
+#sidebar.rail .brand-row .brand-switch { flex-direction: column; gap: 0; margin: 0; padding: 4px 0 0; width: 48px; align-items: center; }
+#sidebar.rail .brand-row .brand-switch .app-switch-chev { height: 22px; width: 38px; }
+@media (max-width: 899px) and (min-width: 640px) {
+  #sidebar .brand-row { flex-direction: column; align-items: center; gap: 4px; padding-bottom: 6px; }
+  #sidebar .brand-row .brand-switch { flex-direction: column; gap: 0; margin: 0; padding: 4px 0 0; width: 48px; align-items: center; }
+  #sidebar .brand-row .brand-switch .rail-hide { display: none !important; }
+  #sidebar .brand-row .brand-switch .app-switch-chev { height: 22px; width: 38px; }
+}
+
+/* ===== Nav counts: expanded = right-aligned number; collapsed = small badge on the icon ===== */
+#sidebar .side-row { position: relative; }
+#sidebar .side-count { margin-left: auto; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+#sidebar .side-row.active .side-count { color: var(--text); }
+#sidebar.rail .side-row .side-count { color: var(--surface); }
+#sidebar.rail .side-count, #sidebar .side-row .side-count.is-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; display: grid; place-items: center; margin: 0; font-size: 10px; line-height: 16px; background: var(--text); color: var(--surface); }
+@media (max-width: 899px) and (min-width: 640px) { #sidebar .side-count { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; display: grid; place-items: center; margin: 0; font-size: 10px; line-height: 16px; background: var(--text); color: var(--surface); } }
+
+/* ===== Create: solid, like Letter's Compose / Shelf's New ===== */
+:root { --create-bg: #1d1c1a; --create-hover: #34322e; --create-text: #ffffff; }
+[data-theme="dark"] { --create-bg: #ececec; --create-hover: #ffffff; --create-text: #111111; }
+#sidebar .create-pill, #sidebar .sidebar-add-rail { border-color: transparent; box-shadow: none; }
+
+/* ===== Loading: skeleton calendar + sidebar and a thin progress bar (no spinner) ===== */
+#dlWorkspaceLoading { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; }
+.dl-shell-progress { position: absolute; top: 0; left: 0; right: 0; height: 2px; overflow: hidden; background: transparent; }
+.dl-shell-progress span { position: absolute; top: 0; bottom: 0; left: 0; width: 38%; border-radius: 2px; background: var(--text); opacity: .55; animation: dlShellBar 1.15s cubic-bezier(.4,0,.2,1) infinite; }
+@keyframes dlShellBar { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+.dl-shell-head { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 9px 28px; border-bottom: 1px solid var(--line); }
+.dl-shell-title { width: 168px; height: 16px; border-radius: 8px; background: var(--hover); }
+.dl-shell-updating { margin-left: auto; font-size: 12.5px; font-weight: 550; color: var(--muted); }
+.dl-shell-dows { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; padding: 10px 0 8px; border-bottom: 1px solid var(--line); }
+.dl-shell-dows i { justify-self: center; width: 28px; height: 8px; border-radius: 4px; background: var(--hover); }
+.dl-shell-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(5, 1fr); }
+.dl-shell-cell { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 8px 0; display: flex; flex-direction: column; gap: 5px; min-width: 0; overflow: hidden; }
+.dl-shell-cell:nth-child(7n) { border-right: 0; }
+.dl-shell-cell b { width: 18px; height: 8px; border-radius: 4px; background: var(--hover); margin-bottom: 4px; }
+.dl-shell-cell span { display: block; height: 18px; border-radius: 6px; background: var(--hover); }
+.dl-shell-cell span.short { width: 62%; }
+.dl-shell-mini { padding: 20px 10px 4px; }
+.dl-shell-minihead { display: block; width: 110px; height: 11px; border-radius: 6px; background: var(--hover); margin-bottom: 14px; }
+.dl-shell-minigrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px 0; justify-items: center; }
+.dl-shell-minigrid i { width: 14px; height: 14px; border-radius: 50%; background: var(--hover); opacity: .8; }
+.dl-shell-label { padding: 20px 10px 8px; } .dl-shell-label b { display: block; width: 86px; height: 9px; border-radius: 5px; background: var(--hover); }
+.brand-switch-sk { display: flex; align-items: center; gap: 12px; padding-left: 6px; }
+.brand-switch-sk .logo-tile { width: 38px; height: 38px; color: #111; } [data-theme="dark"] .brand-switch-sk .logo-tile { color: #fff; }
+.dl-shell-pill { background: var(--create-bg); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .dl-shell-progress span { animation: none; width: 100%; opacity: .25; } }
+body.reduce-motion .dl-shell-progress span { animation: none; width: 100%; opacity: .25; }
+
+/* Search settings field (Settings rail) */
+.settings-rail .sr-find { position: relative; margin: 0 4px 10px; }
+.settings-rail .sr-find-input { width: 100%; height: 36px; padding: 0 12px 0 34px; border: 1px solid var(--line); border-radius: 10px; background: var(--input-bg, transparent); color: var(--text); font: inherit; font-size: 13.5px; outline: none; }
+.settings-rail .sr-find-input:focus { border-color: var(--text); }
+.settings-rail .sr-find-ic { position: absolute; left: 11px; top: 11px; color: var(--muted); display: grid; pointer-events: none; }
+.settings-rail .sr-none { display: block; padding: 8px 12px; font-size: 12.5px; color: var(--muted); }
+.settings-rail .sr-item[hidden] { display: none; }
+/* Search dialog: calendar filter as a custom control, not a native select */
+.pal-filters .pal-cal { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; max-width: 220px; cursor: pointer; }
+.pal-filters .pal-cal:hover { background: var(--hover); }
+.pal-filters .pal-cal-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-filters .pal-cal svg { flex: none; color: var(--muted); }
+.settings-rail .sr-none[hidden], .settings-pane [hidden] { display: none !important; }
