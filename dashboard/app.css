@@ -2304,12 +2304,18 @@ body.reduce-motion .icon-btn:active, body.reduce-motion .create-main:active, bod
 
 /* App switcher (same as Letter's): a bare chevrons button beside the brand text, and a small menu of names and marks */
 #sidebar .app-switch { flex: none; display: grid; place-items: center; width: 28px; height: 32px; margin-left: -6px; border: 0; background: none; border-radius: 8px; color: var(--muted); cursor: pointer; transition: background-color 160ms, color 160ms; }
-#sidebar .app-switch:hover, #sidebar .app-switch[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+#sidebar .brand-switch { display: flex; align-items: center; min-width: 0; border-radius: 12px; cursor: pointer; transition: background-color 160ms; }
+#sidebar .brand-switch:hover, #sidebar .brand-switch.is-open { background: var(--hover); }
+#sidebar .brand-switch:hover .app-switch, #sidebar .brand-switch.is-open .app-switch { color: var(--text); }
+#sidebar .brand-switch .brand-home:hover, #sidebar .brand-switch .brand-home:active { background: none; }
+#sidebar .brand-switch .app-switch { margin-left: -2px; }
+#sidebar.rail .brand-switch { flex-direction: column; gap: 0; padding-bottom: 2px; }
+#sidebar.rail .brand-switch .app-switch { margin: 0; }
 #sidebar .app-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #sidebar.rail .brand-row { flex-direction: column; gap: 4px; }
 #sidebar.rail .app-switch { margin: 0; height: 24px; width: 38px; }
 #sidebar .brand-row #collapseBtn { margin-left: auto; }
-@media (max-width: 899px) and (min-width: 640px) { #sidebar .brand-row { flex-direction: column; gap: 4px; } #sidebar .app-switch { margin: 0; height: 24px; width: 38px; } }
+@media (max-width: 899px) and (min-width: 640px) { #sidebar .brand-row { flex-direction: column; gap: 4px; } #sidebar .brand-switch { flex-direction: column; } #sidebar .app-switch { margin: 0; height: 24px; width: 38px; } }
 .dl-appmenu { position: fixed; z-index: 5000; width: 232px; max-width: calc(100vw - 16px); padding: 6px; border-radius: 12px; background: #fffefa; border: 1px solid rgba(40,36,28,.13); box-shadow: 0 8px 24px rgba(40,36,28,.1), 0 1px 3px rgba(40,36,28,.08); animation: dlAmIn 140ms var(--ease-out) both; }
 [data-theme="dark"] .dl-appmenu { background: #282828; border-color: #333333; box-shadow: 0 12px 40px rgba(0,0,0,.28), 0 2px 8px rgba(0,0,0,.12); }
 @keyframes dlAmIn { from { opacity: 0; transform: translateY(-4px) scale(.98); } }

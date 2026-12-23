@@ -1099,7 +1099,7 @@
         if (!appSwitchEl) return;
         var node = appSwitchEl, btn = node._btn; appSwitchEl = null;
         document.removeEventListener("mousedown", node._out, true); document.removeEventListener("keydown", node._key, true);
-        if (btn) { btn.setAttribute("aria-expanded", "false"); if (refocus) btn.focus(); }
+        if (btn) { btn.setAttribute("aria-expanded", "false"); var bs0 = btn.closest(".brand-switch"); if (bs0) bs0.classList.remove("is-open"); if (refocus) btn.focus(); }
         node.remove();
       }
       function openAppSwitch(btn) {
@@ -1116,7 +1116,7 @@
           pop.appendChild(it);
         });
         document.body.appendChild(pop);
-        btn.setAttribute("aria-expanded", "true");
+        btn.setAttribute("aria-expanded", "true"); var bs1 = btn.closest(".brand-switch"); if (bs1) bs1.classList.add("is-open");
         var side = btn.closest("#sidebar"), cb = side ? side.getBoundingClientRect() : { left: 0, right: innerWidth };
         var r = btn.getBoundingClientRect(), mw = pop.offsetWidth, lo = Math.max(8, cb.left + 8), hi = Math.min(innerWidth - 8, cb.right - 8);
         var x = r.left; if (x + mw > hi) x = hi - mw; if (x < lo) x = lo;
@@ -1124,7 +1124,7 @@
         var items = Array.prototype.slice.call(pop.querySelectorAll(".dl-am-item"));
         function focusAt(i) { items[(i + items.length) % items.length].focus(); }
         pop._btn = btn;
-        pop._out = function (e) { if (!pop.contains(e.target) && !btn.contains(e.target)) closeAppSwitch(false); };
+        pop._out = function (e) { var bs = btn.closest(".brand-switch"); if (!pop.contains(e.target) && !(bs && bs.contains(e.target))) closeAppSwitch(false); };
         pop._key = function (e) {
           var i = items.indexOf(document.activeElement);
           if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeAppSwitch(true); }
@@ -1143,26 +1143,19 @@
         sidebarEl.innerHTML = "";
         var brand = el(
           '<div class="brand-row">' +
-            '<button type="button" class="brand-home" aria-label="Daylight home" title="Daylight home">' +
+            '<div class="brand-switch">' +
+            '<button type="button" class="brand-home" aria-label="Switch app" title="Switch app" aria-haspopup="menu" aria-expanded="false">' +
               '<span class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="38" height="38"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="38" height="38"></span>' +
               '<span class="rail-hide brand-text"><span class="brand-name">Daylight</span><span class="brand-sub">Personal calendar</span></span>' +
             '</button>' +
             '<button type="button" class="app-switch" id="appSwitchBtn" title="Switch app" aria-label="Switch app" aria-haspopup="menu" aria-expanded="false">' + icon("switch", 16) + "</button>" +
+            '</div>' +
             (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
           "</div>"
         );
-        /* the logo is "home": it returns the main area to the calendar from Tasks, Admin or any swapped-in view, and on the calendar it jumps to today. It is navigation, not a
-           reload: the date, view and calendar state stay as they are and nothing is re-fetched. On the calendar already, it does nothing. */
-        brand.querySelector(".brand-home").addEventListener("click", function () {
-          closeMenu(); closePopover();
-          closeDrawer();
-          if (state.section !== "calendar") { state.section = "calendar"; renderAll(true, 1); }
-          else { /* already on the calendar: home means today, in the view you are using */
-            state.cursor = sod(TODAY); state.selected = sod(TODAY); renderAll(false);
-          }
-        });
-        var switchBtn=brand.querySelector("#appSwitchBtn");
-        if(switchBtn)switchBtn.addEventListener("click",function(e){e.stopPropagation();openAppSwitch(switchBtn)});
+        /* The whole brand block (logo, name, subtitle, chevrons) opens the app switcher. */
+        var switchBtn=brand.querySelector("#appSwitchBtn"), brandBlock=brand.querySelector(".brand-switch");
+        brandBlock.addEventListener("click",function(e){e.stopPropagation();openAppSwitch(switchBtn)});
         var collapseButton=brand.querySelector("#collapseBtn");
         if(collapseButton)collapseButton.addEventListener("click", function () {
           state.sidebarRail = true; renderSidebar();
@@ -1753,15 +1746,7 @@
         /* the sync label (its width changes) stays leftmost so everything to its right never shifts */
         if (window.daylightSyncIndicator) right.appendChild(window.daylightSyncIndicator());
         if (typeof dayArrows !== "undefined" && dayArrows && state.view === "day") right.appendChild(dayArrows);
-        /* Visible view switcher: Month / Week / Day / Agenda (Day keeps the Back button for its way out) */
         if (state.section === "calendar") {
-          var seg = el('<div class="dl-view-seg" role="tablist" aria-label="Calendar view"></div>');
-          [["month","Month"],["week","Week"],["day","Day"],["agenda","Agenda"]].forEach(function (p) {
-            var b = el('<button type="button" role="tab" class="dl-view-seg-btn' + (state.view === p[0] ? " on" : "") + '" aria-selected="' + (state.view === p[0]) + '">' + p[1] + "</button>");
-            b.addEventListener("click", function () { setView(p[0]); });
-            seg.appendChild(b);
-          });
-          right.appendChild(seg);
           var moreBtn = el('<button class="icon-btn" title="More actions" aria-label="More actions" aria-haspopup="menu">' + icon("dotsH", 19) + "</button>");
           moreBtn.addEventListener("click", function () {
             openMenu(moreBtn, [
