@@ -23,6 +23,7 @@
         plusCircle: '<circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/>',
         x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
         check: '<path d="M20 6 9 17l-5-5"/>',
+        switch: '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
         clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
         pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
         repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
@@ -1086,43 +1087,41 @@
       /* Public-sounding sidebar entries (Support heading, Support Center, Admin, Documentation, Help center, and the sidebar Settings row they anchor to)
          are hidden for Joey's internal use. Their code, routes (/dashboard/support, /dashboard/admin) and data stay. To bring them back, set this to true. */
       if (typeof window.DAYLIGHT_SHOW_PUBLIC_NAV === "undefined") window.DAYLIGHT_SHOW_PUBLIC_NAV = false;   /* set in dashboard/flags.js */
-      /* Daylight / Shelf / Letter: a small dropdown from the sidebar brand row. Plain links, no app-switcher chrome elsewhere. */
+      /* Daylight / Shelf / Letter: the same small menu Letter shows from its brand row. Names and marks only; the app you are in is ticked. */
+      var APP_MARKS = {
+        daylight: '<path d="M96 336a160 160 0 0 1 320 0z"/><rect x="64" y="368" width="384" height="24"/>',
+        shelf: '<rect x="136" y="120" width="240" height="56" rx="8"/><rect x="112" y="200" width="288" height="56" rx="8"/><rect x="136" y="280" width="240" height="56" rx="8"/><rect x="64" y="368" width="384" height="24"/>',
+        letter: '<mask id="dl-app-letter-m"><rect width="512" height="512" fill="white"/><path d="M112 176l144 104 144-104v36L256 316 112 212z" fill="black"/></mask><rect x="96" y="152" width="320" height="208" rx="12" mask="url(#dl-app-letter-m)"/><rect x="64" y="392" width="384" height="24"/>'
+      };
+      var APPS = [["daylight", "Daylight", ""], ["shelf", "Shelf", "https://drive.joeynatale.com/"], ["letter", "Letter", "https://mail.joeynatale.com/"]];
       var appSwitchEl = null;
       function closeAppSwitch(refocus) {
         if (!appSwitchEl) return;
         var node = appSwitchEl, btn = node._btn; appSwitchEl = null;
         document.removeEventListener("mousedown", node._out, true); document.removeEventListener("keydown", node._key, true);
         if (btn) { btn.setAttribute("aria-expanded", "false"); if (refocus) btn.focus(); }
-        if (window.daylightExit) window.daylightExit(node); else node.remove();
+        node.remove();
       }
       function openAppSwitch(btn) {
         if (appSwitchEl) { closeAppSwitch(true); return; }
         closeMenu(); closePopover();
-        var apps = [
-          { id: "daylight", name: "Daylight", sub: "Calendar", href: null,
-            mark: '<svg viewBox="0 0 512 512" aria-hidden="true"><g fill="currentColor"><path d="M96 336a160 160 0 0 1 320 0z"/><rect x="64" y="368" width="384" height="24"/></g></svg>' },
-          { id: "shelf", name: "Shelf", sub: "Files and photos", href: "https://drive.joeynatale.com/",
-            mark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.6 6.8c0-.9.7-1.6 1.6-1.6h4.2c.6 0 1 .2 1.3.7l.9 1.3h5.2c.9 0 1.6.7 1.6 1.6v7.4c0 .9-.7 1.6-1.6 1.6H6.2c-.9 0-1.6-.7-1.6-1.6z"/></svg>' },
-          { id: "letter", name: "Letter", sub: "Mail", href: "https://mail.joeynatale.com/",
-            mark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 7.2c0-1 .8-1.7 1.7-1.7h12.6c1 0 1.7.8 1.7 1.7v.4l-8 5-8-5zM4 10.1l8 5 8-5v6.7c0 1-.8 1.7-1.7 1.7H5.7c-1 0-1.7-.8-1.7-1.7z"/></svg>' }
-        ];
-        var pop = el('<div class="dl-appswitch" role="menu" aria-label="Switch app"></div>');
-        apps.forEach(function (a) {
-          var cur = a.id === "daylight";
-          var it = el('<' + (a.href ? 'a href="' + a.href + '"' : 'button type="button"') + ' class="dl-as-item' + (cur ? " is-current" : "") + '" role="menuitemradio" aria-checked="' + cur + '" tabindex="-1">' +
-            '<span class="dl-as-logo dl-as-' + a.id + '">' + a.mark + '</span>' +
-            '<span class="dl-as-text"><span class="dl-as-name">' + a.name + '</span><span class="dl-as-sub">' + a.sub + '</span></span>' +
-            '<span class="dl-as-check" aria-hidden="true">' + (cur ? icon("check", 16) : "") + '</span></' + (a.href ? "a" : "button") + '>');
-          if (!a.href) it.addEventListener("click", function () { closeAppSwitch(true); });
-          else it.addEventListener("click", function () { closeAppSwitch(false); });
+        var pop = el('<div class="dl-appmenu" role="menu" aria-label="Switch app"></div>');
+        APPS.forEach(function (a) {
+          var cur = !a[2];
+          var it = el('<button type="button" class="dl-am-item" role="menuitemradio" aria-checked="' + cur + '" tabindex="-1">' +
+            '<span class="dl-am-ic"><svg class="dl-am-logo" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">' + APP_MARKS[a[0]] + '</svg></span>' +
+            '<span class="dl-am-name">' + a[1] + '</span>' +
+            '<span class="dl-am-ck" aria-hidden="true">' + (cur ? icon("check", 16) : "") + '</span></button>');
+          it.addEventListener("click", function (e) { e.stopPropagation(); closeAppSwitch(true); if (a[2]) location.assign(a[2]); });
           pop.appendChild(it);
         });
         document.body.appendChild(pop);
-        var r = btn.getBoundingClientRect(), row = btn.closest(".brand-row").getBoundingClientRect();
-        pop.style.left = Math.max(8, row.left) + "px"; pop.style.top = (row.bottom + 4) + "px";
-        pop.style.minWidth = Math.max(232, row.width) + "px";
         btn.setAttribute("aria-expanded", "true");
-        var items = Array.prototype.slice.call(pop.querySelectorAll(".dl-as-item"));
+        var side = btn.closest("#sidebar"), cb = side ? side.getBoundingClientRect() : { left: 0, right: innerWidth };
+        var r = btn.getBoundingClientRect(), mw = pop.offsetWidth, lo = Math.max(8, cb.left + 8), hi = Math.min(innerWidth - 8, cb.right - 8);
+        var x = r.left; if (x + mw > hi) x = hi - mw; if (x < lo) x = lo;
+        pop.style.left = x + "px"; pop.style.top = (r.bottom + 4) + "px";
+        var items = Array.prototype.slice.call(pop.querySelectorAll(".dl-am-item"));
         function focusAt(i) { items[(i + items.length) % items.length].focus(); }
         pop._btn = btn;
         pop._out = function (e) { if (!pop.contains(e.target) && !btn.contains(e.target)) closeAppSwitch(false); };
@@ -1133,7 +1132,7 @@
           else if (e.key === "ArrowUp") { e.preventDefault(); focusAt(i < 0 ? -1 : i - 1); }
           else if (e.key === "Home") { e.preventDefault(); focusAt(0); }
           else if (e.key === "End") { e.preventDefault(); focusAt(-1); }
-          else if (e.key === "Tab") { closeAppSwitch(false); }
+          else if (e.key === "Tab") { e.preventDefault(); focusAt(i + (e.shiftKey ? -1 : 1)); }
         };
         document.addEventListener("mousedown", pop._out, true); document.addEventListener("keydown", pop._key, true);
         appSwitchEl = pop;
@@ -1148,7 +1147,7 @@
               '<span class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="38" height="38"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="38" height="38"></span>' +
               '<span class="rail-hide brand-text"><span class="brand-name">Daylight</span><span class="brand-sub">Personal calendar</span></span>' +
             '</button>' +
-            (state.sidebarRail ? "" : '<button type="button" class="icon-btn dl-switch-btn" id="appSwitchBtn" title="Switch app" aria-label="Switch app" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5 8 3.5l3 3M5 9.5l3 3 3-3"/></svg></button>') +
+            '<button type="button" class="app-switch" id="appSwitchBtn" title="Switch app" aria-label="Switch app" aria-haspopup="menu" aria-expanded="false">' + icon("switch", 16) + "</button>" +
             (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
           "</div>"
         );
