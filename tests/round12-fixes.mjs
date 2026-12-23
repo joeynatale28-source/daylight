@@ -58,22 +58,22 @@ for(const theme of ['dark','light']){
   // ================= Fix 4: the logo goes home
   await page.evaluate(()=>{state.cursor=new Date(2026,11,9);state.selected=new Date(2026,11,9);state.view='week';state.section='tasks';renderAll(false)});await sleep(500);
   const home=await page.evaluate(()=>{const b=document.querySelector('.brand-home');const cs=getComputedStyle(b);return {label:b.getAttribute('aria-label'),tag:b.tagName,cursor:cs.cursor,hasMark:!!b.querySelector('.logo-tile img'),hasWord:/Daylight/.test(b.textContent)}});
-  check(T('the logo is a real button labeled "Daylight home" with the pointer cursor, holding the mark and the wordmark'),home.label==='Daylight home'&&home.tag==='BUTTON'&&home.cursor==='pointer'&&home.hasMark&&home.hasWord,J(home));
+  check(T('the brand block is a real button that switches apps, with the pointer cursor, holding the mark and the wordmark'),home.label==='Daylight, switch app'&&home.tag==='BUTTON'&&home.cursor==='pointer'&&home.hasMark&&home.hasWord,J(home));
   await page.hover('.brand-home');await sleep(250);
   check(T('it has a hover treatment'),await page.evaluate(()=>getComputedStyle(document.querySelector('.brand-home')).backgroundColor!=='rgba(0, 0, 0, 0)'));
-  await page.click('.brand-home');await sleep(600);
+  await page.click('.brand-home');await sleep(200);await page.click('.dl-am-item');await sleep(600);
   const back=await page.evaluate(()=>({section:state.section,view:state.view,cursor:state.cursor.toDateString(),marker:window.__marker,month:document.querySelector('#tbMonth')&&document.querySelector('#tbMonth').textContent}));
-  check(T('from Tasks the logo returns to the calendar without a reload: same view and date, no state reset'),back.section==='calendar'&&back.view==='week'&&back.cursor==='Wed Dec 09 2026'&&back.marker==='kept'&&/Dec 6–12, 2026/.test(back.month),J(back));
+  check(T('from Tasks the Daylight row returns to the calendar without a reload: same view and date, no state reset'),back.section==='calendar'&&back.view==='week'&&back.cursor==='Wed Dec 09 2026'&&back.marker==='kept'&&/Dec 6–12, 2026/.test(back.month),J(back));
   await page.evaluate(()=>{state.section='admin';renderAll(false)});await sleep(900);
-  await page.focus('.brand-home');await page.keyboard.press('Enter');await sleep(600);
+  await page.focus('.brand-home');await page.keyboard.press('Enter');await sleep(200);await page.keyboard.press('Enter');await sleep(600);
   check(T('from the Admin page it works too, from the keyboard'),await page.evaluate(()=>state.section==='calendar'&&!document.querySelector('.dl-tabs')));
   await page.evaluate(()=>{state.view='month';state.cursor=new Date(2026,10,9);state.selected=new Date(2026,10,9);renderAll(false)});await sleep(500);
   await page.evaluate(()=>{state.section='tasks';state.sidebarRail=true;renderAll(false)});await sleep(500);
-  await page.click('.brand-home');await sleep(500);
-  check(T('collapsed rail: the mark alone goes home'),await page.evaluate(()=>state.section==='calendar'&&window.__marker==='kept'));
+  await page.click('.brand-home');await sleep(200);await page.click('.dl-am-item');await sleep(500);
+  check(T('collapsed rail: the mark alone opens the switcher, and Daylight goes home'),await page.evaluate(()=>state.section==='calendar'&&window.__marker==='kept'));
   await page.evaluate(()=>{state.sidebarRail=false;renderAll(false)});await sleep(400);
-  const calendarKept=await page.evaluate(()=>{document.querySelector('.brand-home').click();return state.section==='calendar'&&sameDay(state.cursor,TODAY)});
-  check(T('already on the calendar, the logo jumps to today (home)'),calendarKept);
+  const calendarKept=await page.evaluate(()=>{document.querySelector('.brand-home').click();document.querySelector('.dl-am-item').click();return state.section==='calendar'&&sameDay(state.cursor,TODAY)});
+  check(T('already on the calendar, the Daylight row jumps to today (home)'),calendarKept);
 
   // ================= Fix 5: today has ONE highlight
   await page.evaluate(()=>{state.view='month';state.cursor=new Date(TODAY);state.selected=new Date(TODAY);renderAll(false)});await sleep(600);
