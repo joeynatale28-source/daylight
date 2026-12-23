@@ -1144,18 +1144,27 @@
         var brand = el(
           '<div class="brand-row">' +
             '<div class="brand-switch">' +
-            '<button type="button" class="brand-home" aria-label="Switch app" title="Switch app" aria-haspopup="menu" aria-expanded="false">' +
+            '<button type="button" class="brand-home" aria-label="' + (state.sidebarRail ? "Daylight home" : "Switch app") + '" title="' + (state.sidebarRail ? "Daylight home" : "Switch app") + '"' + (state.sidebarRail ? "" : ' aria-haspopup="menu" aria-expanded="false"') + '>' +
               '<span class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="38" height="38"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="38" height="38"></span>' +
               '<span class="rail-hide brand-text"><span class="brand-name">Daylight</span><span class="brand-sub">Personal calendar</span></span>' +
             '</button>' +
-            '<button type="button" class="app-switch" id="appSwitchBtn" title="Switch app" aria-label="Switch app" aria-haspopup="menu" aria-expanded="false">' + icon("switch", 16) + "</button>" +
+            (state.sidebarRail ? "" : '<button type="button" class="app-switch" id="appSwitchBtn" title="Switch app" aria-label="Switch app" aria-haspopup="menu" aria-expanded="false">' + icon("switch", 16) + "</button>") +
             '</div>' +
             (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
           "</div>"
         );
-        /* The whole brand block (logo, name, subtitle, chevrons) opens the app switcher. */
+        /* Expanded sidebar: the whole brand block (logo, name, subtitle, chevrons) opens the app switcher.
+           Collapsed (icon rail, or the auto-collapsed tablet width): no switcher, the logo is "home" again: it returns to the calendar
+           (and to today when already there). Navigation only: nothing is re-fetched. */
         var switchBtn=brand.querySelector("#appSwitchBtn"), brandBlock=brand.querySelector(".brand-switch");
-        brandBlock.addEventListener("click",function(e){e.stopPropagation();openAppSwitch(switchBtn)});
+        brandBlock.addEventListener("click",function(e){
+          e.stopPropagation();
+          var collapsed = state.sidebarRail || !switchBtn || window.matchMedia("(max-width: 899px) and (min-width: 640px)").matches;
+          if (!collapsed) { openAppSwitch(switchBtn); return; }
+          closeMenu(); closePopover(); closeDrawer();
+          if (state.section !== "calendar") { state.section = "calendar"; renderAll(true, 1); }
+          else { state.cursor = sod(TODAY); state.selected = sod(TODAY); renderAll(false); }
+        });
         var collapseButton=brand.querySelector("#collapseBtn");
         if(collapseButton)collapseButton.addEventListener("click", function () {
           state.sidebarRail = true; renderSidebar();
