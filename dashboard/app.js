@@ -1092,7 +1092,7 @@
       var DL_MARK_SVG = '<svg class="dl-mark" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true" focusable="false"><path d="M100 330a156 156 0 0 1 312 0z"/><rect x="64" y="362" width="384" height="38" rx="3"/></svg>';
       var APP_MARKS = {
         daylight: '<path d="M96 336a160 160 0 0 1 320 0z"/><rect x="64" y="368" width="384" height="24"/>',
-        shelf: '<rect x="136" y="120" width="240" height="56" rx="8"/><rect x="112" y="200" width="288" height="56" rx="8"/><rect x="136" y="280" width="240" height="56" rx="8"/><rect x="64" y="368" width="384" height="24"/>',
+        shelf: '<path d="M96 120a8 8 0 0 1 8-8h64a8 8 0 0 1 8 8v216H96z"/><path d="M196 184a8 8 0 0 1 8-8h48a8 8 0 0 1 8 8v152h-64z"/><path d="M274 159a8 8 0 0 1 5-10l59-20a8 8 0 0 1 10 5l66 202h-81z"/><rect x="64" y="368" width="384" height="24"/>',
         letter: '<mask id="dl-app-letter-m"><rect width="512" height="512" fill="white"/><path d="M112 176l144 104 144-104v36L256 316 112 212z" fill="black"/></mask><rect x="96" y="152" width="320" height="208" rx="12" mask="url(#dl-app-letter-m)"/><rect x="64" y="392" width="384" height="24"/>'
       };
       var APPS = [["daylight", "Daylight", ""], ["shelf", "Shelf", "https://drive.joeynatale.com/"], ["letter", "Letter", "https://mail.joeynatale.com/"]];
