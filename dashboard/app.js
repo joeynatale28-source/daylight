@@ -1112,7 +1112,7 @@
             '<span class="dl-am-ic"><svg class="dl-am-logo" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">' + APP_MARKS[a[0]] + '</svg></span>' +
             '<span class="dl-am-name">' + a[1] + '</span>' +
             '<span class="dl-am-ck" aria-hidden="true">' + (cur ? icon("check", 16) : "") + '</span></button>');
-          it.addEventListener("click", function (e) { e.stopPropagation(); closeAppSwitch(true); if (a[2]) location.assign(a[2]); else if (btn._home) btn._home(); });
+          it.addEventListener("click", function (e) { e.stopPropagation(); closeAppSwitch(true); if (a[2]) location.assign(a[2]); });
           pop.appendChild(it);
         });
         document.body.appendChild(pop);
@@ -1143,17 +1143,11 @@
         sidebarEl.innerHTML = "";
         var brand = el(
           '<div class="brand-row">' +
-<<<<<<< Updated upstream
             '<div class="brand-switch">' +
             '<button type="button" class="brand-home" aria-label="' + (state.sidebarRail ? "Daylight home" : "Switch app") + '" title="' + (state.sidebarRail ? "Daylight home" : "Switch app") + '"' + (state.sidebarRail ? "" : ' aria-haspopup="menu" aria-expanded="false"') + '>' +
-=======
-            '<button type="button" class="brand-home app-switch" id="appSwitchBtn" title="Switch app" aria-label="Daylight, switch app" aria-haspopup="menu" aria-expanded="false">' +
->>>>>>> Stashed changes
               '<span class="logo-tile"><img class="daylight-mark daylight-mark-light" src="../assets/daylight-sunarc-light-NOBG.png" alt="" width="38" height="38"><img class="daylight-mark daylight-mark-dark" src="../assets/daylight-sunarc-dark-NOBG.png" alt="" width="38" height="38"></span>' +
               '<span class="rail-hide brand-text"><span class="brand-name">Daylight</span><span class="brand-sub">Personal calendar</span></span>' +
-              '<span class="app-chev" aria-hidden="true">' + icon("switch", 16) + "</span>" +
             '</button>' +
-<<<<<<< Updated upstream
             (state.sidebarRail ? "" : '<button type="button" class="app-switch" id="appSwitchBtn" title="Switch app" aria-label="Switch app" aria-haspopup="menu" aria-expanded="false">' + icon("switch", 16) + "</button>") +
             '</div>' +
             (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
@@ -1171,23 +1165,6 @@
           if (state.section !== "calendar") { state.section = "calendar"; renderAll(true, 1); }
           else { state.cursor = sod(TODAY); state.selected = sod(TODAY); renderAll(false); }
         });
-=======
-            (state.sidebarRail ? "" : '<button class="icon-btn" id="collapseBtn" title="Collapse sidebar">' + icon("collapse", 16) + "</button>") +
-          "</div>"
-        );
-        /* The whole brand block opens the app switcher. Choosing Daylight there is "home": it returns the main area to the calendar from Tasks, Admin or any swapped-in view, and on
-           the calendar it jumps to today. It is navigation, not a reload: the date, view and calendar state stay as they are and nothing is re-fetched. */
-        var switchBtn=brand.querySelector("#appSwitchBtn");
-        switchBtn._home=function () {
-          closeMenu(); closePopover();
-          closeDrawer();
-          if (state.section !== "calendar") { state.section = "calendar"; renderAll(true, 1); }
-          else { /* already on the calendar: home means today, in the view you are using */
-            state.cursor = sod(TODAY); state.selected = sod(TODAY); renderAll(false);
-          }
-        };
-        switchBtn.addEventListener("click",function(e){e.stopPropagation();openAppSwitch(switchBtn)});
->>>>>>> Stashed changes
         var collapseButton=brand.querySelector("#collapseBtn");
         if(collapseButton)collapseButton.addEventListener("click", function () {
           state.sidebarRail = true; renderSidebar();
