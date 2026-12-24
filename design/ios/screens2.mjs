@@ -6,7 +6,7 @@ const xBtn = `<div class="gbtn glass">${ic("x", 20)}</div>`;
 const inkCircle = (i = "check") => `<div style="width:44px;height:44px;border-radius:50%;background:var(--island);color:var(--on-island);display:grid;place-items:center">${ic(i, 22, 2.6)}</div>`;
 const sheetHead = (left, title, right) => `<div class="sheet-h" style="position:relative">${left}<h2>${title}</h2>${right}</div>`;
 const pillV = (t, on) => `<span style="height:36px;padding:0 13px;border-radius:12px;display:inline-grid;place-items:center;font-size:16.5px;font-weight:500;background:${on ? "var(--fill2)" : "var(--fill)"}">${t}</span>`;
-const mapThumb = () => `<svg width="100%" height="148" viewBox="0 0 361 148" preserveAspectRatio="xMidYMid slice" style="display:block"><rect width="361" height="148" fill="var(--fill)"/><rect x="0" y="0" width="361" height="148" fill="var(--card2)"/>
+const mapThumb = () => `<svg width="100%" height="84" viewBox="0 32 361 84" preserveAspectRatio="xMidYMid slice" style="display:block"><rect width="361" height="148" fill="var(--fill)"/><rect x="0" y="0" width="361" height="148" fill="var(--card2)"/>
 <path d="M-10 118 C80 100 120 140 230 108 S340 70 380 86" stroke="color-mix(in srgb,#4C8DFF 38%,var(--card2))" stroke-width="16" fill="none"/>
 <rect x="212" y="12" width="96" height="52" rx="12" fill="color-mix(in srgb,#4FAE5B 30%,var(--card2))"/>
 <g stroke="var(--card)" stroke-width="7" fill="none" stroke-linecap="round"><path d="M0 40h361M0 84h361M70 0v148M150 0v148M262 0v148"/></g><g stroke="var(--card)" stroke-width="3.5" opacity=".8"><path d="M-10 20l380 60M110 0l60 148"/></g>
@@ -35,13 +35,13 @@ export const eventDetail = (th) => page(th, `
 <div style="padding:8px 24px 0"><div class="chip" style="gap:8px">${calDot("work")}Work</div>
 <div style="font-size:30px;line-height:36px;font-weight:700;margin-top:14px;letter-spacing:.2px">Team planning</div>
 <div style="margin-top:10px;font-size:17px;line-height:24px;color:var(--ink2)">Wednesday, December 23<br><span style="color:var(--ink)">10 AM – 11 AM</span> · 1 hour</div></div>
-<div class="group" style="margin-top:22px"><div style="padding:0">${mapThumb()}</div>
-<div class="li" style="min-height:62px"><div class="t"><b>Meeting room 2</b><small>Second floor · sample address</small></div><span class="ch">${ic("chevR", 16, 2.2)}</span></div></div>
+<div class="group" style="margin-top:18px"><div style="padding:0">${mapThumb()}</div>
+<div class="li" style="min-height:56px"><div class="t"><b>Meeting room 2</b><small>Second floor · sample address</small></div><span class="ch">${ic("chevR", 16, 2.2)}</span></div></div>
+<div class="sec" style="margin-top:16px">Notes</div><div class="group"><div style="padding:14px 16px;font-size:16.5px;line-height:23px;color:var(--ink)">Review the plan for next week and agree on priorities. Sample notes for this mockup.</div></div>
 <div class="group" style="margin-top:14px">
 <div class="li">${iconTile("bell")}<div class="t"><b style="font-weight:500">Alert</b></div><div class="v">10 minutes before</div></div>
 <div class="li">${iconTile("repeat")}<div class="t"><b style="font-weight:500">Repeat</b></div><div class="v">Every Wednesday</div></div>
 <div class="li">${iconTile("cal")}<div class="t"><b style="font-weight:500">Calendar</b></div><div class="v">${calDot("work")}Work</div></div></div>
-<div class="sec">Notes</div><div class="group"><div style="padding:14px 16px;font-size:16.5px;line-height:23px;color:var(--ink)">Review the plan for next week and agree on priorities. Sample notes for this mockup.</div></div>
 <div class="sec">Attendees</div><div class="group">${["Guest One", "Guest Two", "Guest Three"].map((n, i) => `<div class="li"><div class="avatar sm">G${i + 1}</div><div class="t"><b style="font-weight:500">${n}</b></div><div class="v" style="font-size:14px">${["Organizer", "Accepted", "Pending"][i]}</div></div>`).join("")}</div>
 <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Attachments from Shelf<span style="display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0">${appmark(MARK_SHELF, 15)}Shelf</span></div>
 <div style="display:flex;gap:12px;padding:0 20px">${shelfTile("pdf", "Agenda.pdf", "184 KB")}${shelfTile("img", "Floor plan.png", "1.2 MB")}${shelfTile("xls", "Budget.xlsx", "86 KB")}</div>

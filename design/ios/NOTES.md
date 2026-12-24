@@ -1,6 +1,6 @@
 # Daylight iPhone: screen mockups (no app code)
 
-42 screens, each in `Light/` and `Dark/` (1179x2556 PNG, iPhone, 9:41). `Overview-Light.png` and `Overview-Dark.png` show them all at once. Same sample data in both themes. All people, events and addresses are generic placeholders.
+42 screens (v2: week titles readable, scrollable month pills with fade + chevron, compact event-detail map), each in `Light/` and `Dark/` (1179x2556 PNG, iPhone, 9:41). `Overview-Light.png` and `Overview-Dark.png` show them all at once. Same sample data in both themes. All people, events and addresses are generic placeholders.
 
 **How they were made:** HTML/CSS rendered with Chromium, using the Letter iPhone screens you sent as the visual standard. They are not native SwiftUI captures. SF Pro isn't available in this environment, so Inter stands in. Liquid Glass is approximated with backdrop blur. The real iOS 26 material will look a little different, so treat these as layout, spacing and hierarchy references.
 
