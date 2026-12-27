@@ -9,9 +9,9 @@ window.DAYLIGHT_MCP_URL=OAUTH_SERVER_URL;
 const oauthRoute=/\/oauth\/consent\/?$/.test(location.pathname)||new URLSearchParams(location.search).has("oauth_consent");
 const params=new URLSearchParams(location.search);
 const id=params.get("authorization_id");
-/* Shelf and Letter share this Supabase project, whose one consent address is Daylight's. A request for their MCP server belongs in
+/* Shelf, Letter and Vault share this Supabase project, whose one consent address is Daylight's. A request for their MCP server belongs in
    their own consent popup. 404.html already hands it over; this covers every other way in, signed in or not. */
-const HOMES={shelf:"https://drive.joeynatale.com/",letter:"https://mail.joeynatale.com/"};
+const HOMES={shelf:"https://drive.joeynatale.com/",letter:"https://mail.joeynatale.com/",vault:"https://vault.joeynatale.com/"};
 async function consentInfo(){try{const r=await client().rpc("mcp_consent_app",{p_authorization_id:id});return (r&&!r.error&&r.data)||{}}catch{return {}}}
 function handOff(info){if(!HOMES[info.app])return false;location.replace(HOMES[info.app]+"?oauth_consent=1&authorization_id="+encodeURIComponent(id));return true}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
