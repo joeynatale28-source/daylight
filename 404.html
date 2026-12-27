@@ -18,7 +18,7 @@
   if (/\/oauth\/consent\/?$/.test(location.pathname)) {
     var id = new URLSearchParams(location.search).get("authorization_id") || "";
     var q = "?oauth_consent=1" + (id ? "&authorization_id=" + encodeURIComponent(id) : "");
-    var homes = { shelf: "https://drive.joeynatale.com/", letter: "https://mail.joeynatale.com/", vault: "https://vault.joeynatale.com/" }, left = false;
+    var homes = { shelf: "https://drive.joeynatale.com/", letter: "https://mail.joeynatale.com/", vault: "https://finance.joeynatale.com/" }, left = false;
     var leave = function (app) { if (!left) { left = true; location.replace((homes[app] || base + "dashboard/") + q); } };
     document.title = "Connecting…";
     document.documentElement.style.display = "none";
