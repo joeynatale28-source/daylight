@@ -137,7 +137,7 @@
       /* Fix 75: tighter rows so real settings (Quiet hours, Motion) are on screen without hunting for them */
       ".settings-dialog .set-row{padding-top:12px;padding-bottom:12px}.settings-dialog .set-group{margin-bottom:16px;padding-top:18px;padding-bottom:6px}.settings-dialog .settings-pane{padding-top:28px}.settings-dialog .settings-pane .pane-sub{margin-bottom:18px}",
       ".settings-pane .dl-set-sec{padding-bottom:30px}.settings-pane .dl-set-sec+.dl-set-sec{border-top:1px solid var(--line-soft);padding-top:30px}.settings-pane{scroll-behavior:auto!important}",
-      ".settings-rail .sr-item.active{box-shadow:inset 3px 0 0 var(--accent)}",
+      ".settings-rail .sr-item.active{box-shadow:inset 3px 0 0 var(--text)}",
       ".dl-leave{width:min(420px,94vw)}.dl-leave-text{margin:0;font-size:14px;line-height:1.55;color:var(--muted)}.dl-leave .dialog-foot{gap:8px}.dl-leave [data-keep]{margin-right:auto}",
       ".settings-pane .dl-q-pair{display:inline-flex;align-items:center;gap:8px;flex:none;color:var(--muted);font-size:13px}",
       /* Fix 26: the close X belongs to the dialog frame (not the scrolling pane); it has its own backing and the pane leaves it room */
@@ -446,8 +446,11 @@
       if (initial === true) {
         pane.classList.remove("pane-in"); void pane.offsetWidth; pane.classList.add("pane-in");
         goTo(settingsState.section in secEls ? settingsState.section : "profile", false);
-        /* Settings always opens at the very top of Profile: nothing restores an earlier scroll position, and late layout cannot move it */
-        if (settingsState.section === "profile") { var top0 = function () { if (pane.isConnected && !pane._userScrolled) pane.scrollTop = 0; }; top0(); requestAnimationFrame(top0); setTimeout(top0, 120); setTimeout(top0, 400); pane.addEventListener("wheel", function () { pane._userScrolled = true; }, { once: true, passive: true }); pane.addEventListener("touchstart", function () { pane._userScrolled = true; }, { once: true, passive: true }); pane.addEventListener("keydown", function () { pane._userScrolled = true; }, { once: true }); }
+        /* The opening section (Profile, unless a link names another) stays put while late layout above it settles, until the person scrolls */
+        var first = settingsState.section in secEls ? settingsState.section : "profile";
+        var hold = function () { if (!pane.isConnected || pane._userScrolled || (pinned && pinned !== first)) return; if (first === "profile") pane.scrollTop = 0; else goTo(first, false); };
+        hold(); requestAnimationFrame(hold); setTimeout(hold, 120); setTimeout(hold, 400);
+        ["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (t) { pane.addEventListener(t, function () { pane._userScrolled = true; }, { passive: true }); });
       } else pane.scrollTop = keep;
     }
     drawPane(true);

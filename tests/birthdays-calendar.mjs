@@ -25,7 +25,7 @@ try{
  const seen=await page.evaluate(()=>[...document.querySelectorAll('[class*=chip]')].some(c=>c.textContent.includes('13th Birthday')));
  check(seen,'month view shows the 13th birthday');
  await page.evaluate(()=>{[...document.querySelectorAll('[class*=chip]')].find(c=>c.textContent.includes('13th Birthday')).click()});await sleep(500);
- const pop=await page.evaluate(()=>{const p=document.querySelector('.popover');return p?{del:!!p.querySelector('[aria-label*=elete],[title*=elete]'),ro:/Built in/.test(p.innerText)}:null});
+ const pop=await page.evaluate(()=>{const p=document.querySelector('.popover');if(p)p.querySelector('[data-act=more]')?.click();return p?{del:[...document.querySelectorAll('.menu .menu-item')].some(b=>/^Delete/.test(b.textContent.trim())),ro:/Built in/.test(p.innerText)}:null});
  check(pop&&pop.del&&!pop.ro,'popover offers delete and is not read-only',pop);
  // clearing the birthday removes the seeded events
  await page.evaluate(()=>{state.birthday='';daylightSyncBirthday()});

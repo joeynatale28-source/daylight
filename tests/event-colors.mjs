@@ -36,7 +36,8 @@ async function audit(page){
   const theme=document.documentElement.getAttribute('data-theme');
   const dots={};document.querySelectorAll('#sidebar .cal-row').forEach(r=>{const n=r.querySelector('.cal-name')?.textContent;const c=r.querySelector('.cal-check');if(n&&c)dots[n]=getComputedStyle(c).backgroundColor});
   const probe=document.createElement('i');document.body.appendChild(probe);
-  const tint=cal=>{const p=daylightPalette(cal.color);probe.style.background=theme==='light'?p.light:p.dark;return getComputedStyle(probe).backgroundColor};
+  /* Month chips and all-day bars carry the full tint; the big Week and Day blocks a 45% mix of it with the page */
+  const tint=(cal,block)=>{const p=daylightPalette(cal.color),full=theme==='light'?p.light:p.dark;probe.style.background=block?'color-mix(in srgb, '+full+' 45%, var(--bg))':full;return getComputedStyle(probe).backgroundColor};
   const rows=[];
   const titles=state.events.map(e=>e.title).sort((a,b)=>b.length-a.length);
   document.querySelectorAll('.chip, .dl-continuous-bar, .allday-bar, .ev-card').forEach(n=>{
@@ -45,10 +46,10 @@ async function audit(page){
    const cal=state.calendars.find(c=>c.id===ev.cal);if(!cal)return;
    const cs=getComputedStyle(n);
    const ribbon=(cs.boxShadow.match(/rgba?\([^)]*\)/)||[''])[0];
-   rows.push({kind:n.className.split(' ')[0],title:ev.title,cal:cal.name,bg:cs.backgroundColor,ribbon,expectBg:tint(cal),expectDot:dots[cal.name]||null});
+   rows.push({kind:n.className.split(' ')[0],title:ev.title,cal:cal.name,bg:cs.backgroundColor,ribbon,expectBg:tint(cal,n.classList.contains('ev-card')),expectDot:dots[cal.name]||null});
   });
-  // agenda rows draw the color as a dot next to the title
-  document.querySelectorAll('.ac-dot').forEach(n=>{
+  // agenda rows draw the color as a bar next to the title
+  document.querySelectorAll('.ac-bar').forEach(n=>{
    const row=n.closest('button')||n.parentElement;
    if(!row||!state.events.some(e=>row.textContent.includes(e.title)))return;
    const ev=state.events.filter(e=>row.textContent.includes(e.title)).sort((a,b)=>b.title.length-a.title.length)[0];const cal=state.calendars.find(c=>c.id===ev.cal);if(!cal)return;

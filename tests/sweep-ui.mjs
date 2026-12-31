@@ -28,8 +28,8 @@ for(const [theme,w,h] of [['light',1440,900],['dark',1440,900]]){
   }
   await page.evaluate(()=>{state.events.push({id:9100,cal:'c3',title:'training',start:new Date(2026,11,3,17),end:new Date(2026,11,3,18),allDay:false,loc:'',desc:'',repeat:null,reminder:null,declined:false,uid:'daylight-9100'});state.cursor=new Date(2026,11,3);renderAll(false)});await sleep(500);
   await page.evaluate(()=>{const e=state.events.find(x=>x.id===9100);const o=occsInRange(new Date(2026,11,3),new Date(2026,11,4)).find(x=>x.ev===e);openPopover(o,[...document.querySelectorAll('.chip')].find(c=>/training/.test(c.textContent)))});await sleep(900);
-  const bn=await page.evaluate(()=>[...document.querySelectorAll('img,[style*=background-image]')].map(n=>(n.src||n.style.backgroundImage||'')).filter(x=>/gym/.test(x)));
-  check(bn.length>0,`${tag}: an event titled "training" shows the gym banner`,bn);
+  const bn=await page.evaluate(()=>{const p=document.querySelector('.popover');return p?{band:!!p.querySelector('.pop-band'),pictures:p.querySelectorAll('img').length,first:p.querySelector('.pop-row .pr-strong')?.textContent}:null});
+  check(bn&&bn.band&&bn.pictures===0&&/December 3, 2026/.test(bn.first),`${tag}: event details open with a colour band and the date, no picture`,bn);
   check(app.errors.length===0,`${tag}: no page errors`,app.errors);
  }finally{await app.close()}
 }

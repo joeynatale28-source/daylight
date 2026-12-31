@@ -187,13 +187,14 @@
   }
 
   /* ===== Sync status indicator (header): a dot + short label driven by the REAL save queue and connectivity ===== */
-  var syncState = 'saved', syncButtons = [], lastSyncedAt = 0, lastSyncError = '', savingWatch = 0;
+  /* 'idle' until this account's calendar has really loaded: nothing says Saved before there is something saved */
+  var syncState = 'idle', sharedSaving = false, syncButtons = [], lastSyncedAt = 0, lastSyncError = '', savingWatch = 0;
   function agoText(t) { if (!t) return 'not yet this session'; var s = Math.round((Date.now() - t) / 1000); if (s < 10) return 'just now'; if (s < 60) return s + ' seconds ago'; var m = Math.round(s / 60); if (m < 60) return m + (m === 1 ? ' minute ago' : ' minutes ago'); return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
   (function () {
     var css = document.createElement('style');
-    css.textContent = '.dl-sync{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:550;color:var(--muted);white-space:nowrap;transition:background 160ms var(--ease-out),color 160ms var(--ease-out)}' +
+    css.textContent = '.dl-sync{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;transition:background 160ms var(--ease-out),color 160ms var(--ease-out)}' +
       '.dl-sync[hidden]{display:none}.dl-sync:hover{background:var(--hover);color:var(--text)}.dl-sync.is-calm{cursor:pointer}' +
-      '.dl-sync-dot{width:8px;height:8px;border-radius:50%;flex:none;background:#22c55e;transition:background 200ms var(--ease-out)}' +
+      '.dl-sync-dot{width:6px;height:6px;border-radius:50%;flex:none;background:#22c55e;transition:background 200ms var(--ease-out)}' +
       '.dl-sync.is-saving .dl-sync-dot{background:var(--muted);animation:dlSyncPulse 1s ease-in-out infinite}' +
       '.dl-sync.is-offline{color:#b45309}[data-theme="dark"] .dl-sync.is-offline{color:#f5b04a}.dl-sync.is-offline .dl-sync-dot{background:#f59e0b}' +
       '@keyframes dlSyncPulse{0%,100%{opacity:.4}50%{opacity:1}}body.reduce-motion .dl-sync-dot{animation:none!important}@media (prefers-reduced-motion:reduce){.dl-sync-dot{animation:none!important}}' +
@@ -204,19 +205,20 @@
   })();
   function syncView() {
     var offlineNet = typeof navigator !== 'undefined' && navigator.onLine === false;
-    var st = offlineNet ? 'offline' : syncState;
-    return { st: st, label: st === 'saving' ? 'Saving…' : st === 'offline' ? (offlineNet ? 'Offline' : 'Not saved') : 'Saved' };
+    var st = offlineNet ? 'offline' : syncState === 'saved' && sharedSaving ? 'saving' : syncState;
+    var n = offlineNet && syncState !== 'idle' ? pendingCount() : 0;
+    return { st: st, waiting: n, label: st === 'saving' ? 'Saving…' : st === 'offline' ? (offlineNet ? (n ? 'Offline, ' + n + (n === 1 ? ' change' : ' changes') + ' waiting' : 'Offline') : 'Not saved') : 'Saved' };
   }
   function paintSync() {
     var v = syncView();
     syncButtons = syncButtons.filter(function (b) { return b.isConnected; });
     document.querySelectorAll('.dl-sync').forEach(function (b) { if (syncButtons.indexOf(b) === -1) syncButtons.push(b); });
     syncButtons.forEach(function (b) {
-      b.hidden = !user;
+      b.hidden = !user || v.st === 'idle';
       b.className = 'dl-sync is-' + v.st + (v.st === 'offline' ? '' : ' is-calm');
       b.querySelector('.dl-sync-label').textContent = v.label;
       b.setAttribute('aria-label', 'Sync status: ' + v.label);
-      b.title = v.st === 'offline' ? 'Changes are waiting to be saved' : v.label + ' · last saved ' + agoText(lastSyncedAt);
+      b.title = v.st === 'offline' ? (syncState === 'offline' || v.waiting ? 'Changes are waiting to be saved' : 'No connection. Everything is saved.') : v.label + ' · last saved ' + agoText(lastSyncedAt);
     });
   }
   function pendingCount() {
@@ -229,7 +231,7 @@
         b.forEach(function (x) { if (!seen[String(x.id)]) n++; });
       });
       if (JSON.stringify(cur.settings) !== JSON.stringify(old.settings)) n++;
-      return Math.max(n, 1);
+      return n;
     } catch (e) { return 1; }
   }
   var syncPop = null;
@@ -242,8 +244,8 @@
     var p = document.createElement('div'); p.className = 'dl-sync-pop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Sync status');
     var bad = v.st === 'offline';
     p.innerHTML = '<b></b><p data-msg></p><p data-meta></p>' + (bad ? '<button type="button" class="btn-primary" data-retry>' + (conflict ? 'Reload' : 'Retry now') + '</button>' : '');
-    p.querySelector('b').textContent = v.st === 'saving' ? 'Saving…' : bad ? (v.label === 'Offline' ? 'You’re offline' : 'Changes aren’t saved yet') : 'All changes saved';
-    p.querySelector('[data-msg]').textContent = bad ? (conflict ? 'Your calendar changed on another device. Reload to review it.' : n + (n === 1 ? ' change is' : ' changes are') + ' waiting to be saved. Daylight keeps trying automatically.' + (lastSyncError ? ' (' + lastSyncError + ')' : '')) : v.st === 'saving' ? 'Sending your latest changes.' : 'Your calendar is up to date.';
+    p.querySelector('b').textContent = v.st === 'saving' ? 'Saving…' : bad ? (navigator.onLine === false ? 'You’re offline' : 'Changes aren’t saved yet') : 'All changes saved';
+    p.querySelector('[data-msg]').textContent = bad ? (conflict ? 'Your calendar changed on another device. Reload to review it.' : !n ? 'Everything is saved. New changes are kept here and saved when you’re back online.' : n + (n === 1 ? ' change is' : ' changes are') + ' waiting to be saved. Daylight keeps trying automatically.' + (lastSyncError ? ' (' + lastSyncError + ')' : '')) : v.st === 'saving' ? 'Sending your latest changes.' : 'Your calendar is up to date.';
     p.querySelector('[data-meta]').textContent = 'Saved to your Daylight account · last saved ' + agoText(lastSyncedAt);
     document.body.appendChild(p);
     var r = anchor.getBoundingClientRect();
@@ -254,7 +256,7 @@
   }
   window.daylightSyncIndicator = function () {
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'dl-sync is-calm'; b.hidden = !user;
+    b.type = 'button'; b.className = 'dl-sync is-calm'; b.hidden = !user || syncState === 'idle';
     b.innerHTML = '<span class="dl-sync-dot" aria-hidden="true"></span><span class="dl-sync-label">Saved</span>';
     b.setAttribute('aria-live', 'polite');
     b.addEventListener('click', function () { openSyncPop(b); });
@@ -262,10 +264,12 @@
     setTimeout(paintSync, 0);
     return b;
   };
+  /* edits on calendars shared with you are sent separately (daylight-sharing.js); the indicator waits for those too */
+  window.daylightSharedSaving = function (on) { sharedSaving = !!on; paintSync(); };
   window.addEventListener('offline', paintSync);
   window.addEventListener('online', function () { paintSync(); });
-  document.addEventListener('daylight:workspace-ready', paintSync);
-  document.addEventListener('daylight:workspace-signed-out', function () { closeSyncPop(); syncState = 'saved'; paintSync(); });
+  document.addEventListener('daylight:workspace-ready', function () { if (syncState === 'idle') syncState = 'saved'; paintSync(); });
+  document.addEventListener('daylight:workspace-signed-out', function () { closeSyncPop(); syncState = 'idle'; sharedSaving = false; paintSync(); });
 
   /* New accounts get ONLY the built-in US Holidays calendar; their first calendar is created in onboarding. */
   var loadedWithRow = false;

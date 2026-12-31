@@ -32,8 +32,10 @@ for(const theme of ['dark','light']){
   await sleep(1500);
   await page.setOfflineMode(true);await sleep(300);
   check(T('it flips to "Offline" when the connection drops'),await page.evaluate(()=>document.querySelector('.dl-sync').textContent==='Offline'&&document.querySelector('.dl-sync').classList.contains('is-offline')));
+  await page.evaluate(()=>{window.__was=state.weekStart;state.weekStart=state.weekStart===1?0:1;window.dispatchEvent(new Event('offline'))});
+  check(T('a change made offline is counted: "Offline, 1 change waiting"'),await page.evaluate(()=>document.querySelector('.dl-sync').textContent==='Offline, 1 change waiting'),await page.evaluate(()=>document.querySelector('.dl-sync').textContent));
   await page.click('.dl-sync');await sleep(400);
-  const sp=await page.evaluate(()=>{const p=document.querySelector('.dl-sync-pop');return p?{t:p.textContent,retry:!!p.querySelector('[data-retry]')}:null});
+  const sp=await page.evaluate(()=>{state.weekStart=window.__was;const p=document.querySelector('.dl-sync-pop');return p?{t:p.textContent,retry:!!p.querySelector('[data-retry]')}:null});
   check(T('tapping it offers how many changes are waiting and a Retry button'),sp&&/waiting to be saved/.test(sp.t)&&sp.retry,J(sp));
   await shot('fix22-offline');
   await page.setOfflineMode(false);await sleep(1200);
@@ -126,8 +128,8 @@ for(const theme of ['dark','light']){
 
   // ---------------- Fix 17: Manage sharing sizing
   await openMg('Personal');
-  const m17=await page.evaluate(()=>{const d=document.querySelector('.dl-manage'),r=s=>{const e=d.querySelector(s),b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right),Math.round(b.width)]};return {field:r('.dl-inv-field'),row2:r('.dl-inv-row2'),perm:r('.dl-inv-perm'),send:r('.dl-inv-send'),ppl:r('.dl-ppl-row')}});
-  check(T('Manage sharing: the picker + Invite row spans the field width with a content-sized picker and Invite at the right edge; people rows fill the content width'),m17.row2[2]===m17.field[2]&&m17.send[1]===m17.field[1]&&m17.ppl[2]===m17.field[2]&&m17.perm[2]<200,J(m17));
+  const m17=await page.evaluate(()=>{const d=document.querySelector('.dl-manage'),r=s=>{const e=d.querySelector(s),b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right),Math.round(b.width)]};return {field:r('.dl-inv-field'),perm:r('.dl-inv-perm'),send:r('.dl-inv-send'),ppl:r('.dl-ppl-row')}});
+  check(T('Manage sharing: the field, a content-sized picker and Invite share one line that is as wide as the people rows'),m17.field[0]===m17.ppl[0]&&m17.field[1]<m17.perm[0]&&m17.perm[1]<m17.send[0]&&m17.send[1]===m17.ppl[1]&&m17.perm[2]<200,J(m17));
   await shot('fix17-manage-sharing');
   await page.evaluate(()=>document.querySelector('.dl-manage [data-done]').click());await sleep(500);
   await page.evaluate(()=>{document.querySelectorAll('.backdrop').forEach(b=>b.remove())});

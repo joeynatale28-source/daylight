@@ -226,51 +226,17 @@ page.on('console',m=>{if(m.text().includes('DLDEBUG'))console.log(m.text())});
    await page.waitForFunction(()=>{
      const popover=[...document.querySelectorAll('.popover')].find(element=>
        element.querySelector('.pop-title')?.textContent==='Morning swim practice');
-     const image=popover?.querySelector('.pop-banner img');
-     return image&&image.complete&&image.naturalWidth>0&&Math.round(popover.getBoundingClientRect().width)===384;
+     return popover&&popover.getAnimations().every(a=>a.playState==='finished');
    },{timeout:5000});
-   const bannerSlot=await page.evaluate(()=>{
+   const details=await page.evaluate(()=>{
      const popover=[...document.querySelectorAll('.popover')].find(element=>
        element.querySelector('.pop-title')?.textContent==='Morning swim practice');
-     const element=popover.querySelector('.pop-banner');
-     const image=element.querySelector('img');
-     const box=element.getBoundingClientRect();
-     return {src:image.getAttribute('src'),width:popover.getBoundingClientRect().width,height:box.height,fit:getComputedStyle(image).objectFit};
+     return {width:Math.round(popover.offsetWidth),band:popover.querySelector('.pop-band').offsetHeight,pictures:popover.querySelectorAll('img').length};
    });
-   assert.ok(bannerSlot.src.endsWith('/assets/banners/sports/swim.webp'));
-   assert.equal(Math.round(bannerSlot.width),384);
-   assert.equal(Math.round(bannerSlot.height),128);
-   assert.equal(bannerSlot.fit,'cover');
-   await page.screenshot({path:path.join(out,'swim-banner-'+theme+'.png')});
-   await page.evaluate(()=>{
-     if(!state.events.some(e=>e.title==='Thanksgiving'))state.events.push(
-       {id:960,cal:'c7',title:'Thanksgiving',start:new Date(2026,10,26),end:new Date(2026,10,26,23,59),allDay:true},
-       {id:961,cal:'c7',title:'Christmas Eve',start:new Date(2026,11,24),end:new Date(2026,11,24,23,59),allDay:true},
-       {id:962,cal:'c7',title:"Aiden's Birthday",start:new Date(2026,10,17),end:new Date(2026,10,17,23,59),allDay:true},
-       {id:963,cal:'c7',title:'Nov 17 Haircut',start:new Date(2026,10,17,15),end:new Date(2026,10,17,16),allDay:false},
-       {id:964,cal:'c4',title:'School Block',start:new Date(2026,11,10,8),end:new Date(2026,11,10,15),allDay:false}
-     );
-   });
-   const popoverCases=[
-     ['Thanksgiving','/assets/banners/holidays/thanksgiving.webp'],
-     ['Christmas Eve','/assets/banners/holidays/christmas-eve.webp'],
-     ["Aiden's Birthday",'/assets/banners/school-life/birthday.webp'],
-     ['Nov 17 Haircut','/assets/banners/school-life/haircut.webp'],
-     ['School Block',null]
-   ];
-   for(const [title,expected] of popoverCases){
-     const result=await page.evaluate((title,expected)=>{
-       const ev=state.events.find(e=>e.title===title);
-       openPopover({ev,start:ev.start,end:ev.end},document.querySelector('.day-cell'));
-       const pop=[...document.querySelectorAll('.popover')].find(p=>p.querySelector('.pop-title')?.textContent===title);
-       const src=pop?.querySelector('.pop-banner img')?.getAttribute('src')||null;
-       const path=src?new URL(src,document.baseURI).pathname:null;
-       return {title,path,expected,hasBanner:!!pop?.querySelector('.pop-banner')};
-     },title,expected);
-     assert.ok(expected?result.path?.endsWith(expected):!result.hasBanner,'incorrect popover banner for '+title+': '+JSON.stringify(result));
-     await page.evaluate(()=>closePopover());
-     await page.waitForFunction(()=>document.querySelectorAll('.popover').length===0,{timeout:3000});
-   }
+   assert.deepEqual(details,{width:384,band:6,pictures:0});
+   await page.screenshot({path:path.join(out,'event-details-'+theme+'.png')});
+   await page.evaluate(()=>closePopover());
+   await page.waitForFunction(()=>document.querySelectorAll('.popover').length===0,{timeout:3000});
    const togglePopover=await page.evaluate(()=>{
      const ev=state.events.find(event=>event.title==='Morning swim practice');
      const occurrence={ev,start:ev.start,end:ev.end};
@@ -294,7 +260,7 @@ page.on('console',m=>{if(m.text().includes('DLDEBUG'))console.log(m.text())});
        sixthRowBottom:rows.at(-1)?.getBoundingClientRect().bottom,gridBottom:grid.getBoundingClientRect().bottom};
    });
    assert.equal(measure.rows,6);
-   assert.equal(measure.overflowY,'auto','month grid must own the scroll');
+   assert.ok(measure.scrollHeight<=measure.height+1,'all six weeks must fit the window, with nothing to scroll');
    assert.ok(measure.firstChipOffset!==null&&measure.firstChipOffset<=6,
      'timed-only cell must have a collapsed all-day lane and 4px spacing: '+JSON.stringify(measure));
    assert.ok(measure.sixthRowBottom<=measure.gridBottom+1||measure.scrollHeight>measure.height,
@@ -309,8 +275,8 @@ page.on('console',m=>{if(m.text().includes('DLDEBUG'))console.log(m.text())});
    await page.setViewport({width:1280,height:600,deviceScaleFactor:1});
    await new Promise(resolve=>setTimeout(resolve,120));
    const short=await page.evaluate(()=>{const g=document.querySelector('.month-grid'),r=[...g.querySelectorAll('.month-week')];g.scrollTop=g.scrollHeight;return {h:g.clientHeight,sh:g.scrollHeight,st:g.scrollTop,last:r.at(-1).getBoundingClientRect().bottom,b:g.getBoundingClientRect().bottom};});
-   assert.ok(short.sh>short.h&&short.st>0,'short month must scroll: '+JSON.stringify(short));
-   assert.ok(short.last<=short.b+1,'month row 6 reachable after scrolling: '+JSON.stringify(short));
+   assert.ok(short.sh<=short.h+1,'a short window must still fit all six weeks: '+JSON.stringify(short));
+   assert.ok(short.last<=short.b+1,'month row 6 must be inside the window: '+JSON.stringify(short));
    await page.setViewport({width:1366,height:768,deviceScaleFactor:1});
    await new Promise(resolve=>setTimeout(resolve,90));
    assert.ok(!await page.$('.cal-source'), 'origin subtitle should be absent');
