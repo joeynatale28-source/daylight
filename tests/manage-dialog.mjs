@@ -49,7 +49,7 @@ for(const theme of ['dark','light']){
      scrolls:body.scrollHeight>body.clientHeight+1,h:Math.round(r.height)}});
    check(T(`${w}x${h}: one centered column no wider than 560px (Settings sibling), inside the window`),m.w<=560&&m.w>=Math.min(520,w-34)&&m.inside,JSON.stringify(m));
    check(T(`${w}x${h}: no left rail and no tabs`),!m.rail&&!m.tabs);
-   check(T(`${w}x${h}: owned calendar sections stack Calendar, Sharing, Export, Danger zone`),['Calendar','Sharing','Export','Danger zone'].every((h,i,a)=>m.heads.indexOf(h)>=0&&(i===0||m.heads.indexOf(h)>m.heads.indexOf(a[i-1])))&&m.heads[m.heads.length-1]==='Danger zone',JSON.stringify(m.heads));
+   check(T(`${w}x${h}: owned calendar sections stack Sharing, Export, Danger zone under the name and color`),['Sharing','Export','Danger zone'].every((h,i,a)=>m.heads.indexOf(h)>=0&&(i===0||m.heads.indexOf(h)>m.heads.indexOf(a[i-1])))&&m.heads[m.heads.length-1]==='Danger zone',JSON.stringify(m.heads));
    check(T(`${w}x${h}: the Done footer stays visible`),m.doneVisible);
    check(T(`${w}x${h}: only the one column scrolls (no mini-scrollbars inside)`),(await nested()).length===0,JSON.stringify(await nested()));
    const d=await page.evaluate(()=>{const body=document.querySelector('.dl-manage .dl-col-body');body.style.scrollBehavior='auto';body.scrollTop=body.scrollHeight;const b=document.querySelector('.dl-manage [data-delete]').getBoundingClientRect(),pr=body.getBoundingClientRect();
@@ -66,9 +66,9 @@ for(const theme of ['dark','light']){
   const mg=await page.evaluate(()=>{const d=document.querySelector('.dl-manage'),cs=getComputedStyle(d),h=getComputedStyle(d.querySelector('.dialog-head')),ti=getComputedStyle(d.querySelector('.dialog-title')),f=getComputedStyle(d.querySelector('.dialog-foot')),t=getComputedStyle(d.querySelector('.set-group-title')),g=getComputedStyle(d.querySelector('.set-group'));
    return {radius:cs.borderRadius,bg:cs.backgroundColor,font:cs.fontFamily.split(',')[0],headBg:h.backgroundColor,headBorder:h.borderBottomWidth,title:ti.fontSize+'/'+ti.fontWeight,footBorder:f.borderTopWidth,footPad:f.padding,backdrop:getComputedStyle(document.querySelector('#overlayRoot > .backdrop')).backgroundColor,label:t.fontSize+'/'+t.fontWeight+'/'+t.textTransform,card:g.borderRadius}});
   check(T('Manage matches Create Event: same radius, surface, font, plain header (no tint, no divider), title size, footer padding without divider, same backdrop'),['bg','font','headBg','headBorder','backdrop'].every(k=>mg[k]===ref.ev[k])&&mg.radius==='16px',JSON.stringify({mg,ev:ref.ev}));
-  check(T('section labels and grouped cards match Settings (small-caps grey label, 16px card)'),mg.label===ref.st.title&&mg.card===ref.st.card,JSON.stringify({mg:[mg.label,mg.card],st:ref.st}));
+  check(T('sections are flat, split by hairlines, with 13px sentence-case labels'),mg.label==='13px/600/none'&&mg.card==='0px',JSON.stringify({mg:[mg.label,mg.card],st:ref.st}));
   const nameBox=await page.evaluate(()=>{const i=document.querySelector('#calSettingsName'),r=i.getBoundingClientRect(),c=getComputedStyle(i),card=i.closest('.set-group');return {h:Math.round(r.height),radius:c.borderRadius,inCard:!!card&&card.querySelectorAll('.text-input,.dl-idf-input').length>0&&!!card.closest('.set-group')&&card.querySelector('.set-group-title')?.textContent!=='Name'}});
-  check(T('the Name field is one 44px field with a 12px radius and no outer card'),nameBox.h===44&&nameBox.radius==='12px',JSON.stringify(nameBox));
+  check(T('the Name field is one 38px field with a 10px radius, like New event, and no outer card'),nameBox.h===38&&nameBox.radius==='10px',JSON.stringify(nameBox));
 
   // ---- the color layout has no dead slots
   const col=await page.evaluate(()=>{const sw=[...document.querySelectorAll('[data-presets] .dl-sw')];const rows={};sw.forEach(x=>{const k=Math.round(x.getBoundingClientRect().top);rows[k]=(rows[k]||0)+1});const counts=Object.keys(rows).sort((a,b)=>a-b).map(k=>rows[k]);
@@ -111,7 +111,7 @@ for(const theme of ['dark','light']){
   await openManage('School feed');
   const sub=await page.evaluate(()=>({heads:[...document.querySelectorAll('.dl-manage .dl-col-h,.dl-manage .set-group-title')].map(n=>n.textContent.trim()),name:document.querySelector('#calSettingsName')?.value,swatches:document.querySelectorAll('[data-presets] .dl-sw').length,
    lastIsDanger:!!document.querySelector('.dl-manage .dl-col-body .set-group:last-child [data-danger]')}));
-  check(T('a subscribed calendar: Calendar, Source, Danger zone (Unsubscribe last)'),['Calendar','Source','Danger zone'].every((h,i,a)=>sub.heads.indexOf(h)>=0&&(i===0||sub.heads.indexOf(h)>sub.heads.indexOf(a[i-1])))&&sub.name==='School feed'&&sub.swatches>10&&sub.lastIsDanger,JSON.stringify(sub));
+  check(T('a subscribed calendar: Source, Danger zone (Unsubscribe last)'),['Source','Danger zone'].every((h,i,a)=>sub.heads.indexOf(h)>=0&&(i===0||sub.heads.indexOf(h)>sub.heads.indexOf(a[i-1])))&&sub.name==='School feed'&&sub.swatches>10&&sub.lastIsDanger,JSON.stringify(sub));
   await page.screenshot({path:path.join(out,`subscribed-${theme}.png`)});
   await page.click('#calSettingsName',{clickCount:3});await page.type('#calSettingsName','School feed (renamed)');
   await page.evaluate(()=>document.querySelectorAll('[data-presets] .dl-sw')[3].click());await sleep(250);

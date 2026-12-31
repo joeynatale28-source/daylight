@@ -21,7 +21,7 @@ for(const theme of ['light','dark']) for(const rail of [false,true]){
  }
  await p.click('#sidebar .brand-name').catch(()=>p.click('#sidebar .logo-tile'));await wait(200);
  const m=await p.evaluate(()=>{const m=document.querySelector('.dl-appmenu'),it=[...m.querySelectorAll('.dl-am-item')],cs=getComputedStyle(m);return {w:Math.round(m.getBoundingClientRect().width),pad:cs.paddingTop,rad:cs.borderTopLeftRadius,names:it.map(x=>x.querySelector('.dl-am-name').textContent).join(),h:it.map(x=>Math.round(x.getBoundingClientRect().height)).join(),chk:it.map(x=>x.getAttribute('aria-checked')).join(),sub:m.querySelectorAll('.dl-as-sub').length,ic:it.map(x=>Math.round(x.querySelector('svg').getBoundingClientRect().width)).join()}});
- ok(m.w===232&&m.pad==='6px'&&m.rad==='12px'&&m.names==='Daylight,Shelf,Letter'&&m.h==='44,44,44'&&m.chk==='true,false,false'&&m.sub===0&&m.ic==='20,20,20',tag+' menu '+JSON.stringify(m));
+ ok(m.w===232&&m.pad==='6px'&&m.rad==='12px'&&m.names==='Daylight,Shelf,Letter,Vault'&&m.h==='44,44,44,44'&&m.chk==='true,false,false,false'&&m.sub===0&&m.ic==='20,20,20,20',tag+' menu '+JSON.stringify(m));
  await p.keyboard.press('Escape');await wait(120);
  ok(await p.evaluate(()=>!document.querySelector('.dl-appmenu')&&document.activeElement.id==='appSwitchBtn'),tag+' Escape closes, focus on brand block');
  await p.click('#sidebar .logo-tile');await wait(150);await p.mouse.click(700,27);await wait(100);

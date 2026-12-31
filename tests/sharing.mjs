@@ -60,7 +60,7 @@ for(const theme of ['dark','light']){
   const empty=await page.evaluate(()=>({ph:document.querySelector('.dl-inv-input').placeholder,perm:document.querySelector('[data-perm]').textContent.trim(),send:document.querySelector('[data-send]').disabled,
     rows:[...document.querySelectorAll('.dl-ppl-row')].map(r=>({name:r.querySelector('.dl-ppl-name').textContent,sub:r.querySelector('.dl-ppl-sub').textContent,ctl:!!r.querySelector('.dl-ppl-ctl')})),
     ga:document.querySelector('[data-ga-sub]').textContent,groups:[...document.querySelectorAll('.dl-col-body .set-group-title')].filter(n=>n.offsetParent!==null).map(n=>n.textContent.trim())}));
-  check(T('invite row: a search field, the permission picker inside the row (View only), and Send disabled until someone is chosen'),empty.ph==='Search people to share with…'&&/View only/.test(empty.perm)&&empty.send,JSON.stringify(empty));
+  check(T('invite row: a search field, the permission picker inside the row (Can view), and Send disabled until someone is chosen'),empty.ph==='Add people by name or email'&&/Can view/.test(empty.perm)&&empty.send,JSON.stringify(empty));
   check(T('the owner\'s own row says "(You)" in grey and has no control'),empty.rows.length===1&&/\(You\)/.test(empty.rows[0].name)&&!empty.rows[0].ctl&&empty.rows[0].sub==='owner@example.com',JSON.stringify(empty.rows));
   check(T('General access is its own area: lock row, "Only people you share with can access this calendar" while off'),empty.ga==='Only people you share with can access this calendar'&&empty.groups.filter(g=>['Sharing','General access'].includes(g)).join('|')==='Sharing|General access',JSON.stringify(empty));
   await page.screenshot({path:path.join(out,`1-invite-empty-${theme}.png`)});

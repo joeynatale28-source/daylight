@@ -281,12 +281,13 @@
         }
         return out;
       }
-      function hourPx() { return state.density === "compact" ? 40 : 56; }
+      /* a shorter window gets shorter hours, so a school day still fits without scrolling */
+      function hourPx() { return state.density === "compact" ? 40 : (window.innerHeight <= 950 ? 52 : 60); }
       function pad2(n) { return (n < 10 ? "0" : "") + n; }
       function fmtTime(d) {
         var h = d.getHours(), m = d.getMinutes();
         if (state.timeFormat === "24h") return pad2(h) + ":" + pad2(m);
-        var ap = h >= 12 ? "pm" : "am";
+        var ap = h >= 12 ? " PM" : " AM";
         var hh = h % 12; if (hh === 0) hh = 12;
         return hh + ":" + pad2(m) + ap;
       }
@@ -303,7 +304,7 @@
           parts.forEach(function (part) {
             if (part.type === "hour") hour = part.value;
             else if (part.type === "minute") minute = part.value;
-            else if (part.type === "dayPeriod") period = part.value.toLowerCase();
+            else if (part.type === "dayPeriod") period = " " + part.value.toUpperCase();
           });
           if (state.timeFormat === "24h") return pad2(Number(hour) % 24) + ":" + minute;
           return Number(hour) + ":" + minute + period;
@@ -395,7 +396,21 @@
         var mm = parts[1] || "00";
         return "GMT " + sign + hh + (mm !== "00" ? ":" + mm : "");
       }
-      function fmtTimeRange(a, b) { return fmtEventTime(a) + " - " + fmtEventTime(b); }
+      /* "9:09 – 10:24 AM", "11:30 AM – 1:00 PM": the half of the day is written once when both ends share it */
+      function fmtTimeRange(a, b) {
+        var x = fmtEventTime(a), y = fmtEventTime(b), half = / [AP]M$/;
+        if (half.test(x) && half.test(y) && x.slice(-2) === y.slice(-2)) x = x.replace(half, "");
+        return x + " – " + y;
+      }
+      /* "Sat, Jan 9" (the year only when it is not this one) */
+      function fmtDayBrief(d) {
+        var dow = DOWS[d.getDay()].slice(0, 3) + ", ", year = d.getFullYear() !== TODAY.getFullYear();
+        if (state.dateFormat === "ymd") return dow + fmtDateShort(d);
+        if (state.dateFormat === "dmy") return dow + d.getDate() + " " + MONTHS_S[d.getMonth()] + (year ? " " + d.getFullYear() : "");
+        return dow + MONTHS_S[d.getMonth()] + " " + d.getDate() + (year ? ", " + d.getFullYear() : "");
+      }
+      /* first and last day of a multi-day event, the last day counted in: the same words in Month's details, Agenda and search */
+      function fmtDaySpan(o) { return fmtDayBrief(o.start) + " – " + fmtDayBrief(lastDayOf(o)); }
       /* An all-day event (or one migrated as midnight-to-midnight) has no real times: it must never render "12:00am – 12:00am". */
       function isAllDayLike(ev, start, end) {
         if (ev && ev.allDay) return true;
@@ -525,6 +540,8 @@
         }
         return PALETTE.blue;
       }
+      /* Week and Day blocks cover hours of space, so they carry the tint at under half strength: the bar at the left names the calendar. */
+      function blockTintOf(cal) { return "color-mix(in srgb, " + tintOf(cal) + " var(--block-tint, 45%), var(--bg))"; }
       function dotOf(cal) { return daylightPalette(cal.color).dot; }
       function colorName(key) {
         if (COLOR_NAMES[key]) return COLOR_NAMES[key];
@@ -549,6 +566,35 @@
         if (ev.repeat) return ev.repeat;
         var m = String(ev.rrule || "").match(/(?:^|;)FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(?:;|$)/i);
         return m ? m[1].toLowerCase() : null;
+      }
+      /* "Repeats weekly", "Every other week on Mon and Thu, until Mar 18, 2027", "Every Tue, 10 times" */
+      function repeatLabel(ev) {
+        if (!effRepeat(ev)) return "";
+        var custom = daylightParse.rule(ev), end = ev.repeatEnd ? new Date(ev.repeatEnd) : custom && custom.until;
+        return (custom && (custom.interval > 1 || custom.days.length) ? daylightParse.ruleText(custom) : REPEAT_LABELS[effRepeat(ev)] || "Repeats") +
+          (end ? ", until " + fmtDateShort(end) : custom && custom.count ? ", " + custom.count + (custom.count === 1 ? " time" : " times") : "");
+      }
+      /* the rule the rest of a series would carry if it were split at `date`, without splitting it */
+      function seriesRest(ev, date) { var cut = endSeriesBefore(ev, date), had = ev.repeat; cut.undo(); ev.repeat = had; return cut.rule; }
+      /* A series dragged to another day takes its weekdays along: Mon/Thu moved one day later is Tue/Fri. */
+      function shiftRule(rrule, freq, days) {
+        var custom = daylightParse.rule({ rrule: rrule, repeat: freq });
+        if (!custom || !custom.days.length || !(days % 7)) return rrule || null;
+        custom.days = custom.days.map(function (d) { return ((d + days) % 7 + 7) % 7; }).sort(function (a, b) { return a - b; });
+        return custom.until ? String(rrule).replace(/BYDAY=[^;]*/i, daylightParse.ruleString(custom).match(/BYDAY=[^;]*/)[0]) : daylightParse.ruleString(custom);
+      }
+      /* End a series just before `date` (used by "This and following"). Returns the rule the part from `date` on should carry, and an undo. */
+      function endSeriesBefore(ev, date) {
+        var custom = daylightParse.rule(ev), oldEnd = ev.repeatEnd, oldRule = ev.rrule, rest = ev.rrule || null, last = null, seen = 0;
+        if (custom) {
+          daylightParse.walk(ev, custom, date, function (at) { last = at; seen++; });
+          rest = daylightParse.ruleString(Object.assign({}, custom, { count: custom.count ? Math.max(1, custom.count - seen) : 0 }));
+          /* the end now lives in repeatEnd; a count or an until left in the rule would contradict it in exports */
+          ev.rrule = daylightParse.ruleString(Object.assign({}, custom, { count: 0 }));
+          if (!ev.repeat) ev.repeat = custom.freq;
+        }
+        ev.repeatEnd = (last || previousRepeatOccurrence(date, effRepeat(ev))).toISOString();
+        return { rule: rest, end: oldEnd || (custom && custom.until ? custom.until.toISOString() : null), undo: function () { ev.repeatEnd = oldEnd; ev.rrule = oldRule; } };
       }
       function occurrences(ev, rs, re) {
         var out = [];
@@ -575,6 +621,15 @@
           var stepDays = frequency === "daily" ? 1 : 7;
           var gapSteps = Math.floor((rs.getTime() - dur - cur.getTime()) / (stepDays * DAY_MS)) - 1;
           if (gapSteps > 0) cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + gapSteps * stepDays, cur.getHours(), cur.getMinutes());
+        }
+        var custom = daylightParse.rule(ev);
+        if (custom) {
+          daylightParse.walk(ev, custom, re, function (at) {
+            if (ev.repeatEnd && sod(at) > sod(new Date(ev.repeatEnd))) return false;
+            var e = new Date(at.getTime() + dur);
+            if (e > rs && !omitted.has(+at)) out.push({ ev: ev, start: at, end: e });
+          });
+          return out;
         }
         var guard = 0;
         while (guard++ < 6000) {
@@ -831,9 +886,9 @@
             return;
           }
           if (it.label2) { m.appendChild(el('<div class="menu-label">' + esc(it.label2) + "</div>")); return; }
-          var b = el('<button class="menu-item' + (it.danger ? " danger" : "") + '"' + (it.title ? ' title="' + esc(it.title) + '"' : "") + ">" + (it.right === "check" ? '<span class="mi-check-left">' + icon("check", 15) + "</span>" : "") + (it.dot ? '<span class="pop-dot" style="background:' + it.dot + ';margin:0;flex:none"></span>' : "") + (it.icon ? icon(it.icon, 16) : "") + (it.sub ? '<span class="mi-text"><span class="mi-label">' + esc(it.label) + '</span><span class="mi-sub">' + esc(it.sub) + "</span></span>" : '<span class="mi-label">' + esc(it.label) + "</span>") + (it.checkRight ? '<span class="mi-right">' + (it.selected ? icon("check", 15) : "") + "</span>" : "") + (it.right && it.right !== "check" ? '<span class="mi-right">' + icon(it.right, 15) + "</span>" : "") + "</button>");
+          var b = el('<button class="menu-item' + (it.danger ? " danger" : "") + (it.disabled ? ' is-off" aria-disabled="true" tabindex="-1' : "") + '"' + (it.title ? ' title="' + esc(it.title) + '"' : "") + ">" + (it.right === "check" ? '<span class="mi-check-left">' + icon("check", 15) + "</span>" : "") + (it.dot ? '<span class="pop-dot" style="background:' + it.dot + ';margin:0;flex:none"></span>' : "") + (it.icon ? icon(it.icon, 16) : "") + (it.sub ? '<span class="mi-text"><span class="mi-label">' + esc(it.label) + '</span><span class="mi-sub">' + esc(it.sub) + "</span></span>" : '<span class="mi-label">' + esc(it.label) + "</span>") + (it.checkRight ? '<span class="mi-right">' + (it.selected ? icon("check", 15) : "") + "</span>" : "") + (it.right && it.right !== "check" ? '<span class="mi-right">' + icon(it.right, 15) + "</span>" : "") + (it.note ? '<span class="mi-note">' + icon("lock", 13) + esc(it.note) + "</span>" : "") + "</button>");
           b.setAttribute("role", "menuitem"); if (it.id) b.setAttribute("data-menu-id", it.id);
-          b.addEventListener("click", function () { closeMenu(); it.fn && it.fn(); });
+          b.addEventListener("click", function () { if (it.disabled) return; closeMenu(); it.fn && it.fn(); });
           m.appendChild(b);
         });
         document.body.appendChild(m);
@@ -1087,15 +1142,16 @@
       /* Public-sounding sidebar entries (Support heading, Support Center, Admin, Documentation, Help center, and the sidebar Settings row they anchor to)
          are hidden for Joey's internal use. Their code, routes (/dashboard/support, /dashboard/admin) and data stay. To bring them back, set this to true. */
       if (typeof window.DAYLIGHT_SHOW_PUBLIC_NAV === "undefined") window.DAYLIGHT_SHOW_PUBLIC_NAV = false;   /* set in dashboard/flags.js */
-      /* Daylight / Shelf / Letter: the same small menu Letter shows from its brand row. Names and marks only; the app you are in is ticked. */
+      /* Daylight / Shelf / Letter / Vault: the same small menu Letter shows from its brand row. Names and marks only; the app you are in is ticked. */
       /* Daylight's mark at sidebar size: the dome and its horizon line, drawn with a slightly heavier line and clear space so it never reads as a cropped half-disc. Colour follows the theme (black light / white dark). */
       var DL_MARK_SVG = '<svg class="dl-mark" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true" focusable="false"><path d="M100 330a156 156 0 0 1 312 0z"/><rect x="64" y="362" width="384" height="38" rx="3"/></svg>';
       var APP_MARKS = {
         daylight: '<path d="M96 336a160 160 0 0 1 320 0z"/><rect x="64" y="368" width="384" height="24"/>',
         shelf: '<path d="M96 120a8 8 0 0 1 8-8h64a8 8 0 0 1 8 8v216H96z"/><path d="M196 184a8 8 0 0 1 8-8h48a8 8 0 0 1 8 8v152h-64z"/><path d="M274 159a8 8 0 0 1 5-10l59-20a8 8 0 0 1 10 5l66 202h-81z"/><rect x="64" y="368" width="384" height="24"/>',
+        vault: '<mask id="dl-app-vault-m"><rect width="512" height="512" fill="white"/><circle cx="256" cy="216" r="104" fill="black"/><circle cx="256" cy="216" r="76" fill="white"/><circle cx="256" cy="204" r="22" fill="black"/><path d="M243 214h26l7 46h-40z" fill="black"/><circle cx="342.3" cy="302.3" r="11" fill="black"/><circle cx="169.7" cy="302.3" r="11" fill="black"/><circle cx="169.7" cy="129.7" r="11" fill="black"/><circle cx="342.3" cy="129.7" r="11" fill="black"/></mask><g><circle cx="256" cy="216" r="140" mask="url(#dl-app-vault-m)"/><rect x="64" y="392" width="384" height="24"/></g>',
         letter: '<mask id="dl-app-letter-m"><rect width="512" height="512" fill="white"/><path d="M112 176l144 104 144-104v36L256 316 112 212z" fill="black"/></mask><rect x="96" y="152" width="320" height="208" rx="12" mask="url(#dl-app-letter-m)"/><rect x="64" y="392" width="384" height="24"/>'
       };
-      var APPS = [["daylight", "Daylight", ""], ["shelf", "Shelf", "https://drive.joeynatale.com/"], ["letter", "Letter", "https://mail.joeynatale.com/"]];
+      var APPS = [["daylight", "Daylight", ""], ["shelf", "Shelf", "https://drive.joeynatale.com/"], ["letter", "Letter", "https://mail.joeynatale.com/"], ["vault", "Vault", "https://finance.joeynatale.com/"]];
       var appSwitchEl = null;
       function closeAppSwitch(refocus) {
         if (!appSwitchEl) return;
@@ -1572,7 +1628,7 @@
           { icon: "droplet", label: "Color", fn: manage }
         ];
         if (owned) {
-          if (window.DAYLIGHT_SHOW_PUBLIC_EXTERNAL) items.push({ icon: "users", label: "Sharing", fn: manage });
+          if (window.DAYLIGHT_SHOW_CALENDAR_SHARING) items.push({ icon: "users", label: "Sharing", fn: manage });
           items.push({ icon: "bell", label: "Default reminder", fn: manage });
         }
         items.push({ icon: "download", label: holidays ? "Export .ics (" + TODAY.getFullYear() + ")" : "Export .ics", fn: function () { if (window.daylightExportCalendar) window.daylightExportCalendar(cal); } });
@@ -1667,76 +1723,53 @@
           ? MONTHS_S[date.getMonth()] + " 1" : String(date.getDate());
       }
       /* ================= Header ================= */
-      /* "Nov 8–14, 2026", "Nov 29 – Dec 5, 2026", "Dec 28, 2026 – Jan 3, 2027" */
+      /* "November 8 – 14, 2026", "November 29 – December 5, 2026", "December 28, 2026 – January 3, 2027" */
       function rangeLabel(days) {
-        var a = days[0], b = days[days.length - 1], sm = MONTHS[a.getMonth()].slice(0, 3), em = MONTHS[b.getMonth()].slice(0, 3);
+        var a = days[0], b = days[days.length - 1], sm = MONTHS[a.getMonth()], em = MONTHS[b.getMonth()];
         if (a.getFullYear() !== b.getFullYear()) return sm + " " + a.getDate() + ", " + a.getFullYear() + " – " + em + " " + b.getDate() + ", " + b.getFullYear();
         if (a.getMonth() !== b.getMonth()) return sm + " " + a.getDate() + " – " + em + " " + b.getDate() + ", " + b.getFullYear();
-        return sm + " " + a.getDate() + "–" + b.getDate() + ", " + b.getFullYear();
+        return sm + " " + a.getDate() + " – " + b.getDate() + ", " + b.getFullYear();
+      }
+      function viewSwitch() {
+        var g = el('<div class="view-switch" role="tablist" aria-label="Calendar view"></div>');
+        Object.keys(VIEW_NAMES).forEach(function (v) {
+          var on = state.view === v;
+          var b = el('<button type="button" role="tab" class="view-opt' + (on ? " active" : "") + '" data-view="' + v + '" aria-selected="' + on + '" title="' + VIEW_NAMES[v] + " (" + VIEW_NAMES[v].charAt(0) + ')">' + VIEW_NAMES[v] + "</button>");
+          b.addEventListener("click", function () { setView(v); });
+          g.appendChild(b);
+        });
+        return g;
       }
       function renderHeader() {
-        /* The header band is the whole top of the main area — the
-           compact toolbar cluster at the left, the drawer button,
-           the day-view Back button when drilled in, and the quiet
-           search / Settings / help actions at the right. In Month,
-           Week, and Agenda the cluster's label is the month + year
-           ("November 2026") and its ‹ › chevrons page by ONE month.
-           In Day view the month + year is GONE: the same spot shows
-           the full date of the day being viewed ("Tuesday,
-           November 3, 2026", via fmtDateLong so it honours the
-           date-format setting) and the chevrons page by ONE day.
-           The calendar-with-a-dot button returns to today in Month
-           view from anywhere. In the Tasks section the cluster is
-           hidden — Tasks has its own header inside its view — but
-           the band itself keeps the same compact height. There is
-           no Day/Week/Month switcher here: view selection lives in Settings. */
+        /* The header band is the whole top of the main area. Left: Today, the ‹ › arrows and the period being shown, written in full
+           ("January 2027", "January 3 – 9, 2027", "Thursday, January 7, 2027"); the arrows move by that period. Right: the save state, the
+           Month / Week / Day / Agenda switcher (also M, W, D, A), and three quiet icons. Every view has the same cluster in the same
+           place. Tasks has its own header inside its view, so only the right side shows there. */
         var hdr = document.getElementById("headerBand");
         hdr.innerHTML = "";
         var ham = el('<button class="icon-btn hamburger-btn" title="Open sidebar" aria-label="Open sidebar">' + icon("menu", 21) + "</button>");
         ham.addEventListener("click", function () { openDrawer(); });
         hdr.appendChild(ham);
         if (state.section === "calendar") {
-          var isDay = state.view === "day";
-          var isWeek = state.view === "week", isAgenda = state.view === "agenda";
-          var label = isDay ? fmtDateLong(state.cursor) : isWeek ? rangeLabel(weekDays(state.cursor)) : isAgenda ? rangeLabel([sod(state.cursor), addDays(sod(state.cursor), 20)]) : MONTHS[state.cursor.getMonth()] + " " + state.cursor.getFullYear();
+          var isDay = state.view === "day", isWeek = state.view === "week", isAgenda = state.view === "agenda";
+          var label = isDay ? fmtDateLong(state.cursor) : isWeek ? rangeLabel(weekDays(state.cursor)) : isAgenda ? rangeLabel([sod(state.cursor), addDays(sod(state.cursor), (state.agendaDays || 21) - 1)]) : MONTHS[state.cursor.getMonth()] + " " + state.cursor.getFullYear();
           var unit = isDay ? "day" : isWeek ? "week" : isAgenda ? "period" : "month";
           var prevName = "Previous " + unit;
           var nextName = "Next " + unit;
           var tb = el('<div class="cal-toolbar">' +
-            (isDay ? "" : '<button class="icon-btn" id="tbPrev" title="' + prevName + '" aria-label="' + prevName + '">' + icon("chevL", 17) + "</button>") +
-            '<span class="month-title' + (isDay ? " is-day" : (isAgenda ? " is-range" : "")) + '" id="tbMonth">' + esc(label) + "</span>" +
-            (isDay ? "" : '<button class="icon-btn" id="tbNext" title="' + nextName + '" aria-label="' + nextName + '">' + icon("chevR", 17) + "</button>") +
-            '<button class="icon-btn today-btn" id="tbToday" title="Back to today" aria-label="Back to today">' + icon("calendarDot", 19) + '<span class="today-label">Today</span></button>' +
+            '<button class="icon-btn today-btn" id="tbToday" title="Back to today" aria-label="Back to today"><span class="today-label">Today</span></button>' +
+            '<button class="icon-btn" id="tbPrev" title="' + prevName + '" aria-label="' + prevName + '">' + icon("chevL", 17) + "</button>" +
+            '<button class="icon-btn" id="tbNext" title="' + nextName + '" aria-label="' + nextName + '">' + icon("chevR", 17) + "</button>" +
+            '<span class="month-title" id="tbMonth">' + esc(label) + "</span>" +
           "</div>");
           /* the arrows move by the unit the header names: a day, a week, the agenda's three-week period, or a month */
-          function pageHeader(dir) { if (state.view === "day") pageDay(dir); else if (state.view === "week" || state.view === "agenda") pageBy(dir, true); else pageMonth(dir); }
-          if (!isDay) {
-            tb.querySelector("#tbPrev").addEventListener("click", function () { pageHeader(-1); });
-            tb.querySelector("#tbNext").addEventListener("click", function () { pageHeader(1); });
-          } else {
-            /* Day view: the day arrows live at the right end of the header; the left spot is a real Back */
-            var dayArrows = el('<div class="dl-day-arrows"><button class="icon-btn" id="tbPrev" title="' + prevName + '" aria-label="' + prevName + '">' + icon("chevL", 17) + '</button><button class="icon-btn" id="tbNext" title="' + nextName + '" aria-label="' + nextName + '">' + icon("chevR", 17) + "</button></div>");
-            dayArrows.querySelector("#tbPrev").addEventListener("click", function () { pageHeader(-1); });
-            dayArrows.querySelector("#tbNext").addEventListener("click", function () { pageHeader(1); });
-          }
+          function pageHeader(dir) { if (isDay) pageDay(dir); else if (isWeek || isAgenda) pageBy(dir, true); else pageMonth(dir); }
+          tb.querySelector("#tbPrev").addEventListener("click", function () { pageHeader(-1); });
+          tb.querySelector("#tbNext").addEventListener("click", function () { pageHeader(1); });
           tb.querySelector("#tbToday").addEventListener("click", function () { goTodayMonth(); });
           hdr.appendChild(tb);
         }
-        if (state.view === "day" && state.section === "calendar") {
-          var back = el('<button class="back-btn" id="tbBack" title="Back" aria-label="Back">' + icon("arrowL", 15) + "Back</button>");
-          back.addEventListener("click", function () {
-            /* returns to the view he came from (Month when there is none), with that view's date kept */
-            var pv = state.prevView || "month"; state.prevView = null; state.view = pv;
-            if (state.prevCursor) { state.cursor = sod(state.prevCursor); state.prevCursor = null; }
-            renderAll(true, -1);
-          });
-          var toolbarEl = hdr.querySelector(".cal-toolbar");
-          if (toolbarEl) hdr.insertBefore(back, toolbarEl); else hdr.appendChild(back);
-        }
-        var right = el('<div class="head-right' + (state.view === "day" && state.section === "calendar" ? " is-day" : "") + '"></div>');
-        /* Three quiet icon buttons only: search (full-screen command
-           palette), Settings, and help. View switching lives in
-           Settings → Default Calendar View. */
+        var right = el('<div class="head-right"></div>');
         var searchBtn = el('<button class="icon-btn" title="Search (Ctrl+K)" aria-label="Search">' + icon("search", 19) + "</button>");
         searchBtn.addEventListener("click", function () { openSearch(); });
         var gearBtn = el('<button class="icon-btn" title="Settings" aria-label="Settings">' + icon("settings", 19) + "</button>");
@@ -1750,8 +1783,8 @@
         if (window.daylightNotifications) window.daylightNotifications.decorate(notifBtn);
         /* the sync label (its width changes) stays leftmost so everything to its right never shifts */
         if (window.daylightSyncIndicator) right.appendChild(window.daylightSyncIndicator());
-        if (typeof dayArrows !== "undefined" && dayArrows && state.view === "day") right.appendChild(dayArrows);
         if (state.section === "calendar") {
+          right.appendChild(viewSwitch());
           var moreBtn = el('<button class="icon-btn" title="More actions" aria-label="More actions" aria-haspopup="menu">' + icon("dotsH", 19) + "</button>");
           moreBtn.addEventListener("click", function () {
             openMenu(moreBtn, [
@@ -1799,13 +1832,13 @@
       function showCalendar() {
         closeMenu();
         state.section = "calendar";
-        renderAll(true, 1);
+        renderAll(true, 0);
         closeDrawer();
       }
       function showTasks() {
         closeMenu();
         state.section = "tasks";
-        renderAll(true, 1);
+        renderAll(true, 0);
         closeDrawer();
       }
       function pageMonth(dir) {
@@ -1836,7 +1869,7 @@
         }
         state.section = "calendar";
         state.view = v; state.prevView = null; state.prevCursor = null;
-        renderAll(true, 1);
+        renderAll(true, 0);
         closeDrawer();
       }
       function goTodayMonth() {
@@ -1886,9 +1919,9 @@
           var ev=state.events.find(x=>Number(x.id)===dragEventId),target=cell.dataset.date;if(!ev||!target)return;
           var p=target.split("-").map(Number),day=new Date(p[0],p[1]-1,p[2]),occStart=dragOccurrenceStart?new Date(dragOccurrenceStart):new Date(ev.start),delta=sod(day).getTime()-sod(occStart).getTime();
           function move(scope){
-            if(scope==="only"){ev.uid=ev.uid||("daylight-"+ev.id);var copy=Object.assign({},ev,{id:++uid,recurrenceId:occStart,repeat:null,exdates:[],start:new Date(occStart.getTime()+delta),end:new Date(occStart.getTime()+delta+(ev.end-ev.start))});state.events.push(copy);ev.exdates=Array.isArray(ev.exdates)?ev.exdates.slice():[];ev.exdates.push(occStart.toISOString())}
-            else if(scope==="following"){ev.repeatEnd=previousRepeatOccurrence(occStart,effRepeat(ev)).toISOString();state.events.push(Object.assign({},ev,{id:++uid,start:new Date(occStart.getTime()+delta),end:new Date(occStart.getTime()+delta+(ev.end-ev.start)),repeatEnd:null}))}
-            else{ev.start=new Date(ev.start.getTime()+delta);ev.end=new Date(ev.end.getTime()+delta)}
+            if(scope==="only"){ev.uid=ev.uid||("daylight-"+ev.id);var copy=Object.assign({},ev,{id:++uid,recurrenceId:occStart,repeat:null,rrule:null,exdates:[],start:new Date(occStart.getTime()+delta),end:new Date(occStart.getTime()+delta+(ev.end-ev.start))});state.events.push(copy);ev.exdates=Array.isArray(ev.exdates)?ev.exdates.slice():[];ev.exdates.push(occStart.toISOString())}
+            else if(scope==="following"){var split=endSeriesBefore(ev,occStart),freq=effRepeat(ev);state.events.push(Object.assign({},ev,{id:++uid,start:new Date(occStart.getTime()+delta),end:new Date(occStart.getTime()+delta+(ev.end-ev.start)),repeat:freq,rrule:shiftRule(split.rule,freq,Math.round(delta/DAY_MS)),repeatEnd:split.end}))}
+            else{var fr=effRepeat(ev);if(fr&&ev.rrule)ev.rrule=shiftRule(ev.rrule,fr,Math.round(delta/DAY_MS));ev.start=new Date(ev.start.getTime()+delta);ev.end=new Date(ev.end.getTime()+delta)}
             renderAll(false);toast("Event moved");
           }
           if(effRepeat(ev)&&occStart.getTime()!==ev.start.getTime())chooseRepeatScope("Move repeating event","Choose which occurrences to move.",move);else move("all");
@@ -1924,7 +1957,7 @@
         else node = renderAgenda();
         viewWrap.appendChild(node);
         if (animate && !state.reduceMotion && !reduceMotionMQ.matches) {
-          node.classList.add(dir < 0 ? "anim-prev" : "anim-next");
+          node.classList.add(!dir ? "anim-view" : dir < 0 ? "anim-prev" : "anim-next");
         }
         if (state.view === "week" || state.view === "day") {
           var sc = viewWrap.querySelector(".tg-scroll");
@@ -1934,13 +1967,13 @@
             var today=days.some(function(d){return sameDay(d,TODAY);});
             var anchor=today?(new Date().getHours()+new Date().getMinutes()/60-1):(Number(state.workStart||540)/60);
             relevant.forEach(function(o){var hour=o.start.getHours()+o.start.getMinutes()/60;if(hour<anchor)anchor=hour;});
-            sc.scrollTop=Math.max(0,anchor*hourPx()-14);   /* Day and Week open at the same place: the first event or now (today), otherwise the start of the working day */
+            sc.scrollTop=Math.max(0,(anchor-.72)*hourPx());   /* Day and Week open at the same place: the first event or now (today), otherwise the start of the working day */
           }
         }
       }
       /* "+N more": a small list of every event on that day; picking one opens its details. */
       function openMoreList(anchor, date) {
-        var list = occsInRange(sod(date), addDays(sod(date), 1)).filter(function (o) { return sod(o.start) <= sod(date) && lastDayOf(o) >= sod(date); });
+        var list = groupSchoolDays(occsInRange(sod(date), addDays(sod(date), 1))).filter(function (o) { return sod(o.start) <= sod(date) && lastDayOf(o) >= sod(date); });
         list.sort(function (x, y) {
           var xa = (x.ev.allDay || isMultiDay(x)) ? 0 : 1, ya = (y.ev.allDay || isMultiDay(y)) ? 0 : 1;
           return xa - ya || x.start - y.start;
@@ -1948,7 +1981,7 @@
         var items = [{ label2: fmtDateLong(date) }];
         list.forEach(function (o) {
           var when = (o.ev.allDay || isMultiDay(o)) ? "All day" : fmtEventTime(o.start);
-          items.push({ label: when + " · " + o.ev.title, fn: function () { setTimeout(function () { openPopover(o, anchor); }, 0); } });
+          items.push({ label: when + " · " + o.ev.title, fn: function () { if (o.schoolDay) { drillToDay(date); return; } setTimeout(function () { openPopover(o, anchor); }, 0); } });
         });
         openMenu(anchor, items, { maxHeight: 300 });
       }
@@ -1956,7 +1989,7 @@
         state.section = "calendar";
         if (state.view !== "day") { state.prevView = state.view; state.prevCursor = new Date(state.cursor); }
         state.view = "day"; state.cursor = sod(date); state.selected = sod(date);
-        renderAll(true, 1);
+        renderAll(true, 0);
       }
       function segClass(occ, date, firstCol, lastCol) {
         var s = sameDay(occ.start, date), e = sameDay(lastDayOf(occ), date);
@@ -1995,6 +2028,26 @@
         return false;
       }
 
+      /* A school day's periods are one line in Month ("School, Day 1") that opens the day; Week, Day and Agenda show every period.
+         Only for two or more timed events of one calendar on one day that all say both "Day N" and "Period N" in their title or
+         description. Everything else is left exactly as it is. */
+      function groupSchoolDays(occs) {
+        var groups = {}, out = [];
+        occs.forEach(function (o) {
+          var text = (o.ev.title || "") + " " + (o.ev.desc || ""), m = /\bDay\s?(\d)\b/i.exec(text);
+          if (o.ev.allDay || isMultiDay(o) || !m || !/\bPeriods?\s?\d/i.test(text)) { out.push(o); return; }
+          var k = o.ev.cal + ":" + sod(o.start).getTime() + ":" + m[1];
+          if (!groups[k]) { groups[k] = { day: m[1], list: [] }; out.push(groups[k]); }
+          groups[k].list.push(o);
+        });
+        return out.map(function (g) {
+          if (!g.list) return g;
+          if (g.list.length < 2) return g.list[0];
+          var first = g.list[0], end = first.end, start = first.start;
+          g.list.forEach(function (o) { if (o.start < start) start = o.start; if (o.end > end) end = o.end; });
+          return { ev: Object.assign({}, first.ev, { id: "school-" + first.ev.cal + "-" + sod(start).getTime(), title: "School, Day " + g.day }), start: start, end: end, schoolDay: g.list.length };
+        });
+      }
       function renderMonth() {
         var wrap = el('<div class="month-wrap"></div>');
         var y = state.cursor.getFullYear(), m = state.cursor.getMonth();
@@ -2006,7 +2059,7 @@
         var grid = el('<div class="month-grid"></div>');
         var start = weekStartOf(new Date(y, m, 1));
         var rangeEnd = addDays(start, 42);
-        var occs = occsInRange(start, rangeEnd);
+        var occs = groupSchoolDays(occsInRange(start, rangeEnd));
         for (var w = 0; w < 6; w++) {
           var rowStart = addDays(start, w * 7);
           var spans=[];
@@ -2055,12 +2108,12 @@
                 var cal = calOf(o.ev.cal);
                 var seg = segClass(o, date, colIdx === 0, colIdx === dows.length - 1);
                 var isStart = sameDay(o.start, date) || colIdx === 0;
-                var chip = el('<button draggable="true" data-event-id="' + esc(o.ev.id) + '" data-occ-start="' + esc(o.start.toISOString()) + '" class="chip' + seg + '" style="background:' + tintOf(cal,o.ev) + ";color:" + tintTextOf(cal,o.ev) + ";box-shadow:" + ribbonOf(cal,o.ev) + '">' +
-                  (isStart || seg === "" ? '<span class="chip-title">' + esc(o.ev.title) + "</span>" + (!o.ev.allDay && !isMultiDay(o) ? '<span class="chip-time">' + fmtEventTime(o.start) + "</span>" : "") : '<span class="chip-title">&nbsp;</span>') +
+                var chip = el('<button' + (o.schoolDay ? "" : ' draggable="true" data-event-id="' + esc(o.ev.id) + '"') + ' data-occ-start="' + esc(o.start.toISOString()) + '" class="chip' + seg + '" style="background:' + tintOf(cal,o.ev) + ";color:" + tintTextOf(cal,o.ev) + ";box-shadow:" + ribbonOf(cal,o.ev) + '">' +
+                  (isStart || seg === "" ? '<span class="chip-title">' + esc(o.ev.title) + "</span>" + (!o.ev.allDay && !isMultiDay(o) ? '<span class="chip-time">' + fmtEventTime(o.start).replace(":00", "") + "</span>" : "") : '<span class="chip-title">&nbsp;</span>') +
                   "</button>");
                 chip.setAttribute("data-calendar-id",o.ev.cal);
-                chip.setAttribute("aria-label", o.ev.title);
-                chip.addEventListener("click", function (e) { openPopover(o, chip); e.stopPropagation(); });
+                chip.setAttribute("aria-label", o.ev.title + (o.schoolDay ? ", " + o.schoolDay + " classes, open the day" : ""));
+                chip.addEventListener("click", function (e) { e.stopPropagation(); if (o.schoolDay) drillToDay(date); else openPopover(o, chip); });
                 evBox.appendChild(chip);
               });
               if (dayOccs.length) {
@@ -2123,11 +2176,12 @@
            shorter ones get compact chips and tighter lanes, narrow ones drop the time so the title stays readable. */
         var minRow=Infinity;rows.forEach(function(r){minRow=Math.min(minRow,r.getBoundingClientRect().height);});
         var firstCell=grid.querySelector(".day-cell"),cellW=firstCell?firstCell.getBoundingClientRect().width:200;
-        var tier=minRow>=132?0:minRow>=108?1:2;
-        var LANE=[25,20,17][tier],LANE_TOP=[34,29,26][tier];
+        var tier=minRow>=150?0:minRow>=92?1:2;
+        var LANE=[25,21,17][tier],LANE_TOP=[34,minRow>=125?34:26,26][tier];
         grid.style.setProperty("--m-lane",LANE+"px");grid.style.setProperty("--m-top",LANE_TOP+"px");
         grid.classList.toggle("m-dense1",tier===1);grid.classList.toggle("m-dense2",tier===2);
-        grid.classList.toggle("m-notime",cellW<168||tier===2);
+        grid.classList.toggle("m-notime",cellW<190||tier===2);
+        grid.classList.toggle("m-tight",LANE_TOP<34);   /* a smaller date circle, so a multi-day bar never touches it */
         rows.forEach(function(row){
           var cells=Array.prototype.slice.call(row.querySelectorAll(".day-cell"));
           if(!cells.length)return;
@@ -2135,7 +2189,7 @@
           var bars=Array.prototype.slice.call(row.querySelectorAll(".dl-continuous-bar"));
           var probe=cells[0].querySelector(".more-link"),moreHeight=18;
           if(probe){var wasHidden=probe.hidden;probe.hidden=false;moreHeight=probe.getBoundingClientRect().height||18;probe.hidden=wasHidden;}
-          var chipH=[24,19,16][tier];
+          var chipH=[24,22,16][tier];
           var anyChip=!!row.querySelector(".chip");
           var capacity=Math.max(0,Math.floor((rowHeight-LANE_TOP-moreHeight-6-(anyChip?chipH+8:0))/LANE));
           function pass(cap){
@@ -2254,7 +2308,7 @@
         adRow.appendChild(el('<div class="allday-label">All-day</div>'));
         var weekSpans=occs.filter(function(o){return numDays>1&&isMultiDay(o)});
         days.forEach(function(date){
-          var cell=el('<div class="allday-cell"></div>');
+          var cell=el('<div class="allday-cell'+(numDays>1&&sameDay(date,TODAY)?" today":"")+'"></div>');
           if(weekSpans.length)cell.style.paddingTop=(weekSpans.length*27+3)+"px";
           occs.filter(function(o){return numDays===1?((o.ev.allDay||isMultiDay(o))&&coversDay(o,date)):(o.ev.allDay&&!isMultiDay(o)&&coversDay(o,date))})
             .forEach(function(o){
@@ -2292,19 +2346,7 @@
           adRow.appendChild(layer);
         }
         wrap.appendChild(adRow);
-        /* Even when Day view has no events, render the complete timeline,
-           all-day area and current-time indicator. Empty slots remain clickable.
-           Week view retains its existing empty-state treatment. */
-        if (occs.length === 0 && numDays !== 1) {
-          wrap.appendChild(buildEmptyState({
-            icon: "calendar",
-            title: "No events",
-            sub: "Nothing is scheduled this week.",
-            btnLabel: "New event",
-            onBtn: function () { openEventForm(null, state.selected); }
-          }));
-          return wrap;
-        }
+        /* With nothing on it, the grid still shows in full (the hours stay clickable) with one quiet line over it. */
         var scroll = el('<div class="tg-scroll"></div>');
         var body = el('<div class="tg-body" style="grid-template-columns:' + gridCols + ";height:" + 24 * hourPx() + 'px"></div>');
         var gutter = el('<div class="tg-gutter"></div>');
@@ -2317,17 +2359,20 @@
         var nowMin = now.getHours() * 60 + now.getMinutes();
         var todayInRange = days.some(function (d) { return sameDay(d, TODAY); });
         days.forEach(function (date) {
-          var isWeekendCol = numDays > 1 && (date.getDay() === 0 || date.getDay() === 6);
-          var colEl = el('<div class="tg-col' + (isWeekendCol ? " weekend" : "") + '"><div class="hour-lines" style="background-size:100% ' + hourPx() + 'px"></div></div>');
+          var colEl = el('<div class="tg-col' + (numDays > 1 && sameDay(date, TODAY) ? " today" : "") + '"><div class="hour-lines" style="background-size:100% ' + hourPx() + 'px"></div></div>');
           var dayOccs = occs.filter(function (o) { return !o.ev.allDay && !isMultiDay(o) && sameDay(o.start, date); });
           layoutDayEvents(dayOccs).forEach(function (it) {
             var o = it.o, cal = calOf(o.ev.cal);
             var top = it.s / 60 * hourPx(), height = Math.max(26, (it.e - it.s) / 60 * hourPx() - 3);
             var leftPct = it.col / it.cols * 100, widthPct = 100 / it.cols;
-            var card = el('<button class="ev-card" style="top:' + top + "px;height:" + height + "px;left:calc(" + leftPct + "% + 3px);width:calc(" + widthPct + "% - 6px);background:" + tintOf(cal,o.ev) + ";color:" + tintTextOf(cal,o.ev) + ";box-shadow:" + ribbonOf(cal,o.ev) + '">' +
-              '<span class="ev-head"><span class="ev-title">' + esc(o.ev.title) + "</span>" +
-              (height >= 44 ? '<span class="ev-time" style="display:block">' + fmtTimeRange(o.start, o.end) + "</span>" : "") + "</span>" +
-              (o.loc && height >= 66 ? '<span class="ev-loc" style="display:block">' + esc(o.loc) + "</span>" : "") +
+            var long = o.ev.title.length > 18 && window.innerWidth < 1700;   /* the title will take two lines in a week column */
+            var card = el('<button class="ev-card' + (height < 46 ? " is-short" : "") + '" style="top:' + top + "px;height:" + height + "px;left:calc(" + leftPct + "% + 3px);width:calc(" + widthPct + "% - 6px);background:" + blockTintOf(cal) + ";color:" + tintTextOf(cal,o.ev) + ";box-shadow:" + ribbonOf(cal,o.ev) + '">' +
+              (numDays === 1
+                ? '<span class="ev-line"><span class="ev-title">' + esc(o.ev.title) + '</span><span class="ev-time">' + esc(fmtTimeRange(o.start, o.end) + (o.ev.loc ? " · " + o.ev.loc : "")) + "</span></span>" +
+                  (height >= 60 && o.ev.desc ? '<span class="ev-note">' + esc(o.ev.desc) + "</span>" : "")
+                : '<span class="ev-head"><span class="ev-title">' + esc(o.ev.title) + "</span>" +
+                  (height >= 34 ? '<span class="ev-time" style="display:block">' + fmtTimeRange(o.start, o.end) + "</span>" : "") + "</span>" +
+                  (o.ev.loc && height >= (long ? 84 : 60) ? '<span class="ev-loc" style="display:block">' + esc(o.ev.loc) + "</span>" : "")) +
               "</button>");
             card.setAttribute("data-calendar-id",o.ev.cal);
             if (height < 58) card.querySelector(".ev-title").style.webkitLineClamp = "1";
@@ -2343,14 +2388,14 @@
           body.appendChild(colEl);
         });
         if (todayInRange) {
-          var line = el('<div class="now-line" style="top:' + nowMin / 60 * hourPx() + 'px;left:var(--tg-gutter)"></div>');
-          body.appendChild(line);
-          var nowTxt = fmtEventTime(now);
-          var gutPill = el('<span class="now-pill" style="top:' + nowMin / 60 * hourPx() + 'px">' + nowTxt + "</span>");
-          body.appendChild(gutPill);
+          /* a thin line across the grid, solid on today's column, with the time in the hour gutter */
+          var at = days.findIndex(function (d) { return sameDay(d, TODAY); }), y = nowMin / 60 * hourPx();
+          body.appendChild(el('<div class="now-line" style="top:' + y + 'px"><b style="left:' + at / numDays * 100 + "%;width:" + 100 / numDays + '%"></b></div>'));
+          body.appendChild(el('<span class="now-label" style="top:' + y + 'px">' + fmtEventTime(now) + "</span>"));
         }
         scroll.appendChild(body);
         wrap.appendChild(scroll);
+        if (!occs.length) wrap.appendChild(el('<div class="tg-empty"><b>' + (numDays > 1 ? "No Events This Week" : sameDay(firstDay, TODAY) ? "No Events Today" : "No Events") + "</b><span>Click any time to add one</span></div>"));
         /* A time line that is only partly visible (cut by the scroll edge) is hidden entirely: fully shown, or not at all. */
         /* "Whole" means both: not cut by the scroll edge, and not cut by the block's width (a narrow column would show a stray
            "…" or the tail of the range), so a time line is shown fully or not at all. */
@@ -2373,6 +2418,7 @@
         var byDay = {};
         occs.forEach(function (o) {
           var first = sod(o.start);
+          if (first < start) first = start;   /* started earlier and still going: listed under the first day shown, marked Ongoing */
           if (o.ev.weekdaysOnly) { while (first <= sod(o.end) && !coversDay(o, first)) first = addDays(first, 1); if (first > sod(o.end)) return; }
           var key = first.getTime();
           (byDay[key] = byDay[key] || []).push(o);
@@ -2383,37 +2429,27 @@
         if (agSelect) inner.appendChild(agSelect);
         var keys = Object.keys(byDay).sort(function (a, b) { return a - b; });
         if (!keys.length) {
-          inner.appendChild(buildEmptyState({
-            icon: "calendar",
-            title: "No events coming up",
-            sub: "Nothing is scheduled in the next three weeks.",
-            btnLabel: "New event",
-            onBtn: function () { openEventForm(null, state.selected); }
-          }));
+          inner.appendChild(el('<div class="agenda-empty"><b>No Events</b><span>Nothing in the next ' + (state.agendaDays > 21 ? state.agendaDays / 7 + "" : "three") + " weeks. Press N to add one.</span></div>"));
         }
         keys.forEach(function (k) {
-          var date = new Date(+k);
-          var head = el('<div class="agenda-day-head"><span class="ad-name">' + DOWS[date.getDay()] + '</span><span class="ad-date">' + fmtDateShort(date) + "</span>" + (sameDay(date, TODAY) ? '<span class="ad-today">Today</span>' : "") + "</div>");
-          inner.appendChild(head);
+          var date = new Date(+k), isToday = sameDay(date, TODAY);
+          var sec = el('<section class="agenda-day"><div class="agenda-day-head' + (isToday ? " today" : "") + '"><b class="ad-num">' + date.getDate() + '</b><span><span class="ad-name">' + DOWS[date.getDay()] + '</span><span class="ad-date">' + (isToday ? "Today" : MONTHS[date.getMonth()]) + '</span></span></div><div class="agenda-list"></div></section>');
+          var listEl = sec.querySelector(".agenda-list");
           byDay[k].slice().sort(function (a, b) { return (a.ev.allDay ? 0 : 1) - (b.ev.allDay ? 0 : 1) || a.start - b.start; }).forEach(function (o) {
-            var cal = calOf(o.ev.cal);
-            var meta = isAllDayLike(o.ev, o.start, o.end)
-              ? (o.ev.allDay && isMultiDay(o) ? fmtDateShort(o.start) + " - " + fmtDateShort(sod(o.end)) : "All day")
-              : fmtTimeRange(o.start, o.end);
-            var card = el('<button class="agenda-card">' +
-              '<span class="ac-dot" style="background:' + dotOf(cal) + '"></span>' +
-              '<span class="agenda-details"><span class="ac-title">' + esc(o.ev.title) + '</span><span class="ac-meta" style="display:flex"><span class="agenda-cal-name">' + esc(cal.name) + '</span>' + icon("clock", 13) + "<span>" + esc(meta) + "</span></span>" +
-              (o.ev.loc ? '<span class="agenda-location">' + icon("pin",13) + '<span>'+esc(o.ev.loc)+'</span></span>' : '') +
-              "</span></button>");
+            var cal = calOf(o.ev.cal), whole = isAllDayLike(o.ev, o.start, o.end), many = isMultiDay(o);
+            var meta = [many ? fmtDaySpan(o) : "", o.ev.loc, cal.name].filter(Boolean).join(" · ");
+            var card = el('<button class="agenda-card"><span class="ac-time">' + (whole ? "All day" : esc(many ? fmtEventTime(o.start) : fmtTimeRange(o.start, o.end))) + '</span><span class="ac-bar" style="background:' + dotOf(cal) + '"></span>' +
+              '<span class="agenda-details"><span class="ac-title">' + esc(o.ev.title) + (many && sod(o.start) < date ? '<span class="ac-ongoing">Ongoing</span>' : "") + '</span><span class="ac-meta">' + esc(meta) + "</span></span></button>");
             card.addEventListener("click", function (e) { openPopover(o, card); e.stopPropagation(); });
             if (window.daylightSelect) daylightSelect.decorate(card, o.ev, "agenda");
-            inner.appendChild(card);
+            listEl.appendChild(card);
           });
+          inner.appendChild(sec);
         });
         if (keys.length) {
           var lastDay = addDays(end, -1);
           var endRow = el('<div class="agenda-end"><span>Showing events through ' + MONTHS[lastDay.getMonth()] + ' ' + lastDay.getDate() + ', ' + lastDay.getFullYear() + '.</span><button type="button" class="btn-ghost dl-btn-sm">Show 3 more weeks</button></div>');
-          endRow.querySelector("button").addEventListener("click", function () { state.agendaDays = (state.agendaDays || 21) + 21; renderView(false); });
+          endRow.querySelector("button").addEventListener("click", function () { state.agendaDays = (state.agendaDays || 21) + 21; renderAll(false); });
           inner.appendChild(endRow);
         }
         scroll.appendChild(inner);
@@ -2776,7 +2812,7 @@
           closePopover();
           var undo;
           if(scope==="only"){var oldEx=Array.isArray(ev.exdates)?ev.exdates.slice():[];ev.exdates=oldEx.slice();ev.exdates.push(occ.start.toISOString());undo=function(){ev.exdates=oldEx}}
-          else if(scope==="following"){var oldEnd=ev.repeatEnd;ev.repeatEnd=previousRepeatOccurrence(occ.start,effRepeat(ev)).toISOString();undo=function(){ev.repeatEnd=oldEnd}}
+          else if(scope==="following"){undo=endSeriesBefore(ev,occ.start).undo}
           else{var uid=ev.uid;var before=state.events.slice();state.events=state.events.filter(function(e){return e!==ev&&(uid?e.uid!==uid:e.id!==ev.id)});undo=function(){var keep=state.events.filter(function(e){return before.indexOf(e)===-1});state.events=before.concat(keep)}}
           renderAll(false);undoDeleteToast(undo);
         }
@@ -2789,7 +2825,7 @@
         chooseRepeatScope("Edit repeating event","Choose which occurrences this change should affect.",function(scope){
           if(scope==="all"){openEventForm(ev,null,ev);return}
           ev.uid=ev.uid||("daylight-"+ev.id);
-          var copy=Object.assign({},ev,{id:++uid,start:new Date(occ.start),end:new Date(occ.end),repeat:scope==="only"?null:effRepeat(ev),repeatEnd:scope==="only"?ev.repeatEnd:null,recurrenceId:scope==="only"?new Date(occ.start):null,exdates:[],_seriesParentId:ev.id,_seriesScope:scope,_seriesStart:new Date(occ.start)});
+          var copy=Object.assign({},ev,{id:++uid,start:new Date(occ.start),end:new Date(occ.end),repeat:scope==="only"?null:effRepeat(ev),rrule:scope==="only"?null:seriesRest(ev,occ.start),repeatEnd:ev.repeatEnd||null,recurrenceId:scope==="only"?new Date(occ.start):null,exdates:[],_seriesParentId:ev.id,_seriesScope:scope,_seriesStart:new Date(occ.start)});
           openEventForm(copy,null,copy);
         });
       }
@@ -2798,7 +2834,7 @@
         var o = occ || ev;
         var draft = {
           title: ev.title, cal: ev.cal, allDay: !!ev.allDay, start: new Date(o.start), end: new Date(o.end),
-          repeat: ev.repeat && occ ? null : ev.repeat, repeatEnd: ev.repeat && occ ? null : ev.repeatEnd,
+          repeat: ev.repeat && occ ? null : ev.repeat, rrule: ev.repeat && occ ? null : ev.rrule || null, repeatEnd: ev.repeat && occ ? null : ev.repeatEnd,
           reminder: ev.reminder, loc: ev.loc, desc: ev.desc, placeId: ev.placeId || null, locationLat: ev.locationLat == null ? null : ev.locationLat, locationLng: ev.locationLng == null ? null : ev.locationLng,
           weekdaysOnly: ev.repeat ? false : !!ev.weekdaysOnly, accent: ev.accent, banner: ev.banner || null, attachments: window.daylightCopyAttachments ? window.daylightCopyAttachments(ev) : []
         };
@@ -2840,85 +2876,43 @@
         var readOnly = isReadOnlyEvent(ev);
         var rel = fmtRelativeDay(occ.start);
         var dur = fmtDuration(occ);
-        var bannerKey = bannerKeyFor(ev, cal);
-        var bannerSrc = bannerKey && BANNER_DATA[bannerKey];
-        if (!bannerSrc) bannerKey = null;
-        var holidayBanner = bannerKey && bannerKey.indexOf("dl-banner-holidays-") === 0;
-        /* Google Calendar–style detail: date first, then time + duration, then the rest with icon gutter */
-        var timeMain, timeSub;
-        if (ev.allDay) {
-          timeMain = fmtPopDate(occ);
-          timeSub = dur + (rel ? " · " + rel : "");
-        } else if (sameDay(occ.start, occ.end)) {
-          timeMain = fmtPopDate(occ);
-          timeSub = fmtEventTime(occ.start) + " – " + fmtEventTime(occ.end) + (dur ? " · " + dur : "") + " · " + tzShort(effectiveTz()) + (rel ? " · " + rel : "");
+        /* A thin band in the calendar's colour, the title, then the facts in the order they are needed: when, repeat, where, notes, files,
+           reminder, calendar. */
+        function row(ic, main, sub) { return '<div class="pop-row"><span class="pop-ic">' + icon(ic, 17) + '</span><span class="pop-main">' + main + (sub ? '<span class="pr-sub">' + sub + "</span>" : "") + "</span></div>"; }
+        var many = isMultiDay(occ), going = many && sod(occ.start) <= TODAY && lastDayOf(occ) >= TODAY;
+        var whenMain, whenSub;
+        if (many) {
+          whenMain = fmtDaySpan(occ);
+          whenSub = ev.allDay ? dur.replace(" · All day", "") : fmtEventTime(occ.start) + " to " + fmtEventTime(occ.end);
+          whenSub += going ? " · Ongoing" : rel ? " · " + rel : "";
         } else {
-          timeMain = fmtPopDate(occ);
-          timeSub = fmtEventTime(occ.start) + " – " + fmtEventTime(occ.end) + (dur ? " · " + dur : "") + " · " + tzShort(effectiveTz()) + (rel ? " · " + rel : "");
+          whenMain = fmtPopDate(occ);
+          whenSub = (isAllDayLike(ev, occ.start, occ.end) ? "All day" : fmtTimeRange(occ.start, occ.end) + " · " + dur.replace(/ hours?/, " hr").replace(/ minutes?/, " min")) + (rel ? " · " + rel : "");
         }
-        /* Cron's detail order: date/time → repeat → location →
-           description → calendar (visibility) → reminder. One icon
-           size (18) down the whole gutter, no redundant row labels.
-           With a banner, the date line sits under the title Google-style
-           and the clock row is not repeated. */
-        var calLine = '<div class="pop-cal-line"><span class="pop-cal-chip"><span style="width:8px;height:8px;border-radius:50%;background:' + dotOf(cal) + ';display:inline-block"></span>' + esc(cal.name) + "</span>" + (ev.allDay ? "<span>All day</span>" : "") + (effRepeat(ev) ? "<span>" + esc(REPEAT_LABELS[effRepeat(ev)] || "Repeats") + "</span>" : "") + "</div>";
-        var rows = "";
-        if (!bannerKey) rows += '<div class="pop-row"><span class="pop-ic">' + icon("clock", 18) + '</span><span class="pop-main"><span class="pr-strong">' + esc(timeMain) + '</span><span class="pr-sub">' + esc(timeSub) + "</span></span></div>";
-        if (effRepeat(ev)) rows += '<div class="pop-row"><span class="pop-ic">' + icon("repeat", 18) + '</span><span class="pop-main">' + esc(REPEAT_LABELS[effRepeat(ev)] || "Repeats") + "</span></div>";
-        if (ev.loc) {
-          rows += '<div class="pop-row"><span class="pop-ic">' + icon("pin", 18) + '</span><span class="pop-main">' +
-            esc(ev.loc) + '</span></div>';
-        }
+        if (!ev.allDay && !state.useDeviceTz) whenSub += " · " + tzShort(effectiveTz());
+        var rows = row("clock", '<span class="pr-strong">' + esc(whenMain) + "</span>", esc(whenSub));
+        if (effRepeat(ev)) rows += row("repeat", esc(repeatLabel(ev)));
+        if (ev.loc) rows += row("pin", esc(ev.loc));
         var isHolidayEv = (ev.cal === "holidays" || !!ev.builtin);
-        if (isHolidayEv && !ev.desc) rows += '<div class="pop-row"><span class="pop-ic">' + icon("alignLeft", 18) + '</span><span class="pop-main pop-desc">' + esc(holidayInfo(ev.title)) + "</span></div>";
-        else if (ev.desc) rows += '<div class="pop-row"><span class="pop-ic">' + icon("alignLeft", 18) + '</span><span class="pop-main pop-desc">' + esc(ev.desc) + "</span></div>";
-        /* the calendar: its own row, below the description and above the reminder (the settled popover order) */
-        rows += '<div class="pop-row"><span class="pop-ic">' + icon("calendar", 18) + '</span><span class="pop-main">' + calLine + "</span></div>";
-        if (ev.declined) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main">Declined</span></div>';
+        if (isHolidayEv || ev.desc) rows += row("alignLeft", '<span class="pop-desc">' + esc(ev.desc || holidayInfo(ev.title)) + "</span>");
         if (window.daylightAttachmentRows) rows += window.daylightAttachmentRows(ev, readOnly);
         if (window.daylightRecallRows) rows += window.daylightRecallRows(ev, cal);
-        if (ev.reminder != null) rows += '<div class="pop-row"><span class="pop-ic">' + icon("bell", 18) + '</span><span class="pop-main">' + esc(fmtReminder(ev.reminder)) + "</span></div>";
-        if (readOnly) rows += '<div class="pop-row"><span class="pop-ic">' + icon("info", 18) + '</span><span class="pop-main" style="color:var(--muted);font-size:13px">' + (isHolidayEv ? "Read-only — from the US Holidays subscription. This event can\u2019t be edited or deleted; hide the US Holidays calendar to remove it." : "Read-only \u2014 from the " + esc(cal.name) + " subscription. This event can\u2019t be edited or deleted.") + '</span></div>';
-        var p;
-        if (bannerKey) {
-          /* Banner layout (Google): illustration across the top, the
-             actions as circular buttons overlaid on its top-right,
-             then color square + title with the date line under it. */
-          var bBtns = "";
-          if (!readOnly) bBtns += '<button class="pop-banner-btn" data-act="edit" title="Edit event" aria-label="Edit event">' + icon("pencil", 15) + '</button><button class="pop-banner-btn" data-act="del" title="Delete event" aria-label="Delete event">' + icon("trash", 15) + '</button><button class="pop-banner-btn" data-act="more" title="More actions" aria-label="More actions" aria-haspopup="menu">' + icon("dotsV", 16) + "</button>";
-          bBtns += '<button class="pop-banner-btn" data-act="close" title="Close" aria-label="Close">' + icon("x", 16) + "</button>";
-          var dateLine = '<div class="pop-date-line">' + esc(fmtGoogleWhen(occ) + (!ev.allDay && dur ? " · " + dur : "")) + "</div>";
-          p = el('<div class="popover has-banner" role="dialog" aria-label="Event details">' +
-            '<div class="pop-banner' + (holidayBanner ? " holiday-banner" : "") + '"><img src="' + esc(bannerSrc) + '" alt="" draggable="false"><div class="pop-banner-actions">' + bBtns + "</div></div>" +
-            '<div class="pop-body"><div class="pop-head"><span class="pop-color-sq" style="background:' + dotOf(cal) + '"></span><div style="flex:1;min-width:0"><div class="pop-title">' + esc(ev.title) + "</div>" + dateLine + "</div></div>" +
-            '<div class="pop-rows">' + rows + "</div></div></div>");
-          var bImg = p.querySelector(".pop-banner img");
-          bImg.addEventListener("error", function () {
-            /* A mapped banner whose file is missing falls back to the
-               plain header — never a broken image. */
-            var b = p.querySelector(".pop-banner");
-            if (!b) return;
-            b.remove();
-            p.classList.remove("has-banner");
-            var body = p.querySelector(".pop-body");
-            if (body) body.style.padding = "0";
-            var top = el('<div class="pop-top">' + popTopBtns(readOnly) + "</div>");
-            p.insertBefore(top, p.firstChild);
-            wirePopActions(p, ev, occ);
-          });
-        } else {
-          p = el('<div class="popover" role="dialog" aria-label="Event details"><div class="pop-top">' + popTopBtns(readOnly) + '</div><div class="pop-head"><span class="pop-color-sq" style="background:' + dotOf(cal) + '"></span><div style="flex:1;min-width:0"><div class="pop-title">' + esc(ev.title) + "</div>" + "</div></div>" +
-            '<div class="pop-rows">' + rows + "</div></div>");
-        }
+        if (ev.reminder != null) rows += row("bell", esc(fmtReminder(ev.reminder)));
+        if (ev.declined) rows += row("info", "Declined");
+        rows += row("calendar", '<span class="pop-cal-chip"><span class="pop-cal-dot" style="background:' + dotOf(cal) + '"></span>' + esc(cal.name) + "</span>",
+          readOnly ? (isHolidayEv ? "Read-only — from the US Holidays subscription. Hide that calendar to remove it." : cal.sharedFrom ? "View only — shared by " + esc(cal.sharedFrom.ownerName || "its owner") + "." : "Read-only — from the " + esc(cal.name) + " subscription.") : "");
+        var p = el('<div class="popover" role="dialog" aria-label="Event details"><div class="pop-band" style="background:' + dotOf(cal) + '"></div>' +
+          '<div class="pop-head"><div class="pop-title">' + esc(ev.title) + '</div><div class="pop-top">' + popTopBtns(readOnly) + "</div></div>" +
+          '<div class="pop-rows">' + rows + "</div></div>");
         p._occId = ev.id; p._occStart = occ.start.getTime(); p._anchor = anchor;
         document.body.appendChild(p);
         var r = anchor.getBoundingClientRect();
         /* Fix 42: never taller than the window: the popover scrolls inside itself instead of running off-screen */
         p.style.maxHeight = (window.innerHeight - 16) + "px"; p.style.overflowY = "auto";
-        var pw = 384, ph = p.offsetHeight;
+        var pw = p.offsetWidth, ph = p.offsetHeight;
         var left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
         var top = r.bottom + 8;
-        if (top + ph > window.innerHeight - 8) { var above = r.top - ph - 8; top = above >= 8 ? above : Math.max(8, window.innerHeight - 8 - ph); }
+        if (top + ph > window.innerHeight - 8) { var above = r.top - ph - 8; top = Math.max(8, Math.min(above >= 8 ? above : Infinity, window.innerHeight - 8 - ph)); }
         p.style.left = left + "px"; p.style.top = top + "px";
         popEl = p;
         markSelected(anchor, cal);
@@ -2942,7 +2936,8 @@
         var moreBtn = p.querySelector('[data-act="more"]');
         if (moreBtn) moreBtn.addEventListener("click", function () { openPopMenu(moreBtn, ev, occ); });
       }
-      /* Event banners are registered from individual WebP files by daylight-banners.js. */
+      /* Event banners are registered from individual WebP files by daylight-banners.js. Event details no longer show them (a thin colour band
+         leads instead); the files, the matching and any banner stored on an event stay as they were. */
       var BANNER_DATA = Object.create(null);
       var BANNER_KEYS = [];
       function bannerKeyFor(ev, cal) { return null; }
@@ -2970,7 +2965,7 @@
           '<div class="dialog-head"><span class="dialog-title">Help center</span><button class="icon-btn" data-x title="Close" aria-label="Close">' + icon("x", 17) + "</button></div>" +
           '<div class="dialog-body" style="font-size:14px;line-height:1.6;color:var(--muted)">' +
           "<p style='margin:0 0 10px'><b style='color:var(--text)'>Create.</b> Use the Create button in the sidebar, press <b style='color:var(--text)'>N</b>, or use the + on any day. Click an event to see its details, edit it, or delete it.</p>" +
-          "<p style='margin:0 0 10px'><b style='color:var(--text)'>Move around.</b> The header above the calendar shows the month and year — its ‹ › arrows move one month at a time, and the calendar-dot button jumps straight back to today in Month view. Click a date number to open that day: the header then shows that day's full date instead, and the arrows step one day at a time. The arrow keys page the calendar and <b style='color:var(--text)'>T</b> jumps back to today.</p>" +
+          "<p style='margin:0 0 10px'><b style='color:var(--text)'>Move around.</b> The header above the calendar shows the month and year — its ‹ › arrows move by whatever is showing, and <b style='color:var(--text)'>Today</b> jumps straight back to today in Month view. Switch views with Month, Week, Day and Agenda in the header, or press <b style='color:var(--text)'>M</b>, <b style='color:var(--text)'>W</b>, <b style='color:var(--text)'>D</b> or <b style='color:var(--text)'>A</b>. Click a date number to open that day. The arrow keys page the calendar and <b style='color:var(--text)'>T</b> jumps back to today.</p>" +
           "<p style='margin:0 0 10px'><b style='color:var(--text)'>Tasks.</b> The <b style='color:var(--text)'>Tasks</b> row in the sidebar swaps the calendar for your task list — add tasks with a due date and a calendar, tick the checkbox to complete them, and use the pencil to rename or the date to move one. The <b style='color:var(--text)'>Calendar</b> row brings the calendar back.</p>" +
           "<p style='margin:0 0 10px'><b style='color:var(--text)'>Calendars.</b> Tick a calendar's square in the sidebar to show or hide it. Calendars under <b style='color:var(--text)'>My calendars</b> have a ⋮ menu to rename, recolor, or delete them. Calendars under <b style='color:var(--text)'>Subscriptions</b>, like US Holidays, are read-only — their events show on the grid but can't be added to or edited.</p>" +
           "<p style='margin:0'>Press <b style='color:var(--text)'>Ctrl/⌘ + K</b> to search and <b style='color:var(--text)'>Ctrl/⌘ + ,</b> for Settings, where you can change the view, time zone, density, and more.</p>" +
@@ -3021,18 +3016,70 @@
         for (var m = 0; m < 24 * 60; m += step) out.push([m, fmtMinutes(m)]);
         return out;
       }
-      /* The form's time lists are 30-minute steps, but a real start/end can
-         sit off that grid (an event ending 19:45, a 15-minute default
-         duration). Merge any such value in, sorted — otherwise the
-         dropdown can't represent it and falls back to showing "00:00". */
-      function timeOptionList(extra) {
-        var out = minuteOptionList(30);
-        (extra || []).forEach(function (m) {
-          if (m == null) return;
-          if (!out.some(function (o) { return o[0] === m; })) out.push([m, fmtMinutes(m)]);
+      /* A time you can type ("6:47p", "18:47", "8") or pick from a 15-minute list. get() gives the current minutes, set(minutes) takes the new
+         ones, near() (optional) gives a time that a bare "8" should land close to. Anything that is not a time puts the old one back. */
+      function bindTimeField(input, get, set, near) {
+        var menu = null, items = [], active = -1, typed = false;
+        function paint() { if (document.activeElement !== input || !typed) input.value = fmtMinutes(get()); }
+        function outside(e) { if (menu && !menu.contains(e.target) && e.target !== input) close(); }
+        function close() {
+          if (!menu) return;
+          daylightExit(menu); menu = null; items = []; active = -1;
+          input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
+          document.removeEventListener("mousedown", outside, true);
+        }
+        function mark(i, scroll) {
+          active = i;
+          items.forEach(function (b, k) { b.classList.toggle("active", k === i); b.setAttribute("aria-selected", String(k === i)); });
+          if (items[i]) { input.setAttribute("aria-activedescendant", items[i].id); if (scroll) items[i].scrollIntoView({ block: scroll }); }
+        }
+        function choose(mins) { typed = false; close(); if (mins !== get()) set(mins); input.value = fmtMinutes(get()); }
+        function parse() { return daylightParse.time(input.value, near ? near() : get()); }
+        function open() {
+          if (menu || input.disabled) return;
+          closeMenu(); closeDatePicker();
+          menu = el('<div class="menu dd-menu dl-time-menu" role="listbox"><div class="dl-time-list"></div><div class="dl-time-hint">Type any time, like 6:47p or 18:47</div></div>');
+          menu.id = input.id + "List";
+          input.setAttribute("aria-controls", menu.id); input.setAttribute("aria-expanded", "true");
+          draw(get());
+          document.body.appendChild(menu);
+          var box = input.getBoundingClientRect(), w = Math.max(180, box.width), h = menu.offsetHeight, below = window.innerHeight - box.bottom - 14;
+          menu.style.width = w + "px";
+          menu.style.left = Math.max(8, Math.min(box.left, window.innerWidth - w - 8)) + "px";
+          menu.style.top = (h <= below ? box.bottom + 6 : Math.max(8, box.top - h - 6)) + "px";
+          menu.addEventListener("mousedown", function (e) { e.preventDefault(); });   /* the field keeps the focus */
+          mark(active, "center");
+          document.addEventListener("mousedown", outside, true);
+        }
+        /* every quarter hour; a time off that grid (6:47) gets its own row at the top */
+        function draw(at) {
+          var list = menu.querySelector(".dl-time-list"), rows = [], pick = -1;
+          for (var m = 0; m < 1440; m += 15) rows.push(m);
+          if (at != null && at % 15) { pick = rows.findIndex(function (x) { return x > at; }); if (pick < 0) pick = rows.length; rows.splice(pick, 0, at); }
+          else pick = at == null ? -1 : at / 15;
+          list.innerHTML = ""; items = rows.map(function (v, i) {
+            var b = el('<button type="button" class="menu-item" role="option" tabindex="-1" id="' + input.id + "-" + v + '">' + fmtMinutes(v) + "</button>");
+            b.addEventListener("click", function () { choose(v); });
+            b._mins = v; list.appendChild(b); return b;
+          });
+          mark(pick, "center");
+        }
+        input.setAttribute("role", "combobox"); input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-expanded", "false");
+        input.addEventListener("focus", function () { input.select(); });
+        input.addEventListener("click", function () { if (!menu) input.select(); open(); });   /* the first click selects, so typing replaces the time */
+        input.addEventListener("input", function () { typed = true; open(); draw(parse()); });
+        input.addEventListener("blur", function () { var v = typed ? parse() : null; choose(v == null ? get() : v); });
+        input.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            if (!menu) { open(); return; }
+            typed = false; mark(Math.max(0, Math.min(items.length - 1, active + (e.key === "ArrowDown" ? 1 : -1))), "nearest");
+            input.value = fmtMinutes(items[active]._mins); typed = true;
+          } else if (e.key === "Enter") { e.preventDefault(); var v = typed ? parse() : null; choose(v == null ? get() : v); }
+          else if (e.key === "Escape" && menu) { e.preventDefault(); e.stopPropagation(); typed = false; close(); input.value = fmtMinutes(get()); }
         });
-        out.sort(function (a, b) { return a[0] - b[0]; });
-        return out;
+        paint();
+        return paint;
       }
       function openDatePicker(anchorBtn, current, onPick, opts) {
         closeDatePicker();
@@ -3093,9 +3140,11 @@
           sDate: base ? sod(base.start) : sod(presetDate || state.selected),
           eDate: base ? sod(base.end) : sod(presetDate || state.selected),
           sMin: base && !base.allDay ? base.start.getHours() * 60 + base.start.getMinutes() : (presetDate && Number.isFinite(presetDate.slotMinutes) ? presetDate.slotMinutes : nextHour * 60),
-          eMin: base && !base.allDay ? base.end.getHours() * 60 + base.end.getMinutes() : (presetDate && Number.isFinite(presetDate.slotMinutes) ? presetDate.slotMinutes : nextHour * 60) + state.defaultDuration,
+          eMin: base && !base.allDay ? base.end.getHours() * 60 + base.end.getMinutes() : ((presetDate && Number.isFinite(presetDate.slotMinutes) ? presetDate.slotMinutes : nextHour * 60) + state.defaultDuration) % 1440,
           repeat: src ? effRepeat(src) : null,
+          rrule: src && daylightParse.rule(src) ? src.rrule : null,
           repeatEnd: src && src.repeatEnd ? new Date(src.repeatEnd) : null,
+          endDate: false,
           accent: "calendar",
           weekdaysOnly: src ? !!src.weekdaysOnly : false,
           reminder: src ? src.reminder : defaultReminderFor(src ? src.cal : defaultCalId()),
@@ -3108,27 +3157,33 @@
           desc: src ? (src.desc || "") : "",
           dirty: false
         };
-        if (f.eMin >= 24 * 60) f.eMin = 23 * 60 + 30;
+        /* a rule this app cannot take apart (say, the second Tuesday) is kept as it came, unless the repeat is changed here */
+        if (src && src.rrule && !f.rrule && effRepeat(src) === (/FREQ=(\w+)/i.exec(src.rrule) || ["", ""])[1].toLowerCase()) f.rrule = src.rrule;
+        /* an end time before the start time means the next day; an end date is only asked for when the event is longer than that */
+        if (!f.allDay && sameDay(f.eDate, addDays(f.sDate, 1)) && f.eMin < f.sMin) f.eDate = new Date(f.sDate);
+        if (!f.allDay && !sameDay(f.sDate, f.eDate)) f.endDate = true;
         var bd = el('<div class="backdrop"></div>');
         var dlg = el('<div class="dialog event-form-dialog" role="dialog" aria-modal="true"></div>');
         dlg.innerHTML =
           '<div class="dialog-head"><span class="dialog-title">' + (isEdit ? "Edit event" : "New event") + '</span>' + '<button class="icon-btn" data-x title="Close" aria-label="Close">' + icon("x", 17) + "</button></div>" +
           '<div class="dialog-body">' +
-            '<div class="field"><label for="efTitle">Title</label><input class="text-input" id="efTitle" placeholder="Event title" value="' + esc(f.title) + '"><div class="field-err" id="efTitleErr">Add a title</div></div>' +
-            '<div class="field"><div class="switch-row"><span><span class="sw-label">All-day</span></span><label class="switch"><input type="checkbox" id="efAllDay" aria-label="All-day"' + (f.allDay ? " checked" : "") + '><span class="track"></span><span class="knob"></span></label></div></div>' +
-            '<div class="form-grid">' +
-              '<div class="field"><label>Starts</label><button class="picker-btn" id="efSDate">' + icon("calendar", 15) + '<span></span></button></div>' +
-              '<div class="field"><label>Ends</label><button class="picker-btn" id="efEDate">' + icon("calendar", 15) + '<span></span></button></div>' +
-              '<div class="field" id="efSTimeWrap"><label>Start time</label><button type="button" class="dd" id="efSTime" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val"></span><span class="dd-chev">' + icon("chevD", 15) + '</span></button></div>' +
-              '<div class="field" id="efETimeWrap"><label>End time</label><button type="button" class="dd" id="efETime" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val"></span><span class="dd-chev">' + icon("chevD", 15) + '</span></button></div>' +
+            '<div class="field"><label for="efTitle">Title</label><input class="text-input" id="efTitle" placeholder="Add a title" value="' + esc(f.title) + '"><div class="field-err" id="efTitleErr">Add a title</div></div>' +
+            '<div class="ef-when" id="efWhen">' +
+              '<div class="field"><label id="efSDateLbl" for="efSDate">Date</label><button type="button" class="picker-btn" id="efSDate">' + icon("calendar", 15) + '<span></span></button></div>' +
+              '<div class="field" id="efSTimeWrap"><label for="efSTime">Starts</label><input class="text-input ef-time" id="efSTime" autocomplete="off" spellcheck="false"></div>' +
+              '<div class="field" id="efEDateWrap"><label for="efEDate">End date</label><button type="button" class="picker-btn" id="efEDate">' + icon("calendar", 15) + '<span></span></button></div>' +
+              '<div class="field" id="efETimeWrap"><label for="efETime">Ends</label><span class="ef-time-box"><input class="text-input ef-time" id="efETime" autocomplete="off" spellcheck="false"><span class="ef-length" id="efLength" aria-live="polite"></span></span></div>' +
             "</div>" +
+            '<div class="ef-allday"><label class="switch"><input type="checkbox" id="efAllDay" aria-label="All day"' + (f.allDay ? " checked" : "") + '><span class="track"></span><span class="knob"></span></label><label class="sw-label" for="efAllDay">All day</label><button type="button" class="ef-link" id="efAddEnd">Add end date</button></div>' +
             '<label class="dl-checkbox dl-wd-check" id="efWeekdaysWrap" hidden><input type="checkbox" id="efWeekdays"><span class="dl-cb-box"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3l2.4 2.4 4.8-5.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Only include weekdays</span></label>' +
-            '<div class="field"><label>Repeats</label><button class="picker-btn" id="efRepeat">' + icon("repeat", 15) + '<span></span><span style="margin-left:auto;color:var(--muted)">' + icon("chevD", 15) + "</span></button></div>" +
-            '<div class="field" id="efRepeatEndWrap"><label>Repeat until</label><button class="picker-btn" id="efRepeatEnd">' + icon("calendar",15) + '<span></span></button></div>' +
-            '<div class="field"><label>Reminder</label><button class="picker-btn" id="efReminder">' + icon("bell", 15) + '<span></span><span style="margin-left:auto;color:var(--muted)">' + icon("chevD", 15) + "</span></button></div>" +
-            '<div class="field"><label for="efLoc">Location</label><input class="text-input" id="efLoc" placeholder="Add a location" value="' + esc(f.loc) + '"></div>' +
-            '<div class="field"><label for="efDesc">Description</label><textarea class="text-area" id="efDesc" rows="2" placeholder="Add a description">' + esc(f.desc) + '</textarea></div>' +
-            '<div class="field"><label>Calendar</label><button class="picker-btn" id="efCal"><span></span><span style="margin-left:auto;color:var(--muted)">' + icon("chevD", 15) + "</span></button></div>" +
+            '<div class="ef-grid" id="efGrid">' +
+              '<div class="field"><label for="efRepeat">Repeats</label><button type="button" class="picker-btn" id="efRepeat">' + icon("repeat", 15) + '<span></span><span class="ef-chev">' + icon("chevD", 15) + "</span></button></div>" +
+              '<div class="field" id="efRepeatEndWrap"><label for="efRepeatEnd">Repeat until</label><button type="button" class="picker-btn" id="efRepeatEnd">' + icon("calendar",15) + '<span></span><span class="ef-chev">' + icon("chevD", 15) + '</span></button></div>' +
+              '<div class="field"><label for="efReminder">Reminder</label><button type="button" class="picker-btn" id="efReminder">' + icon("bell", 15) + '<span></span><span class="ef-chev">' + icon("chevD", 15) + "</span></button></div>" +
+              '<div class="field"><label for="efCal">Calendar</label><button type="button" class="picker-btn" id="efCal"><span></span><span class="ef-chev">' + icon("chevD", 15) + "</span></button></div>" +
+              '<div class="field ef-loc"><label for="efLoc">Location</label><input class="text-input" id="efLoc" placeholder="Add a place" value="' + esc(f.loc) + '"></div>' +
+            "</div>" +
+            '<div class="field"><label for="efDesc">Notes</label><textarea class="text-area" id="efDesc" rows="2" placeholder="Add notes">' + esc(f.desc) + '</textarea></div>' +
           "</div>" +
           '<div class="dialog-foot"><button class="btn-ghost" data-cancel>Cancel</button><button class="btn-primary" style="margin-left:0" data-save>' + (isEdit ? "Save changes" : "Create event") + "</button></div>";
         bd.appendChild(dlg);
@@ -3143,27 +3198,52 @@
         var locIn = dlg.querySelector("#efLoc");
         var descIn = dlg.querySelector("#efDesc");
         function markDirty() { f.dirty = true; }
-        function dateLabel(d) { return fmtDateShort(d); }
+        /* minutes from start to end as the form reads now */
+        function span() {
+          var days = Math.round((sod(f.eDate) - sod(f.sDate)) / DAY_MS);
+          return days * 1440 + f.eMin - f.sMin + (days === 0 && f.eMin < f.sMin ? 1440 : 0);
+        }
+        function lengthText(m) {
+          if (m <= 0) return "";
+          var d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), n = m % 60;
+          return [d ? d + (d === 1 ? " day" : " days") : "", h ? h + " hr" : "", n ? n + " min" : ""].filter(Boolean).join(" ");
+        }
+        /* keep the length, move the end */
+        function endAfter(mins) {
+          var end = f.sMin + mins, over = Math.floor(end / 1440);
+          f.eMin = end % 1440;
+          f.eDate = f.endDate ? addDays(sod(f.sDate), over) : new Date(f.sDate);
+        }
         function syncUI() {
-          sDateBtn.querySelector("span").textContent = dateLabel(f.sDate);
-          eDateBtn.querySelector("span").textContent = dateLabel(f.eDate);
-          ddSetOptions(sTime, timeOptionList([f.sMin]), f.sMin);
-          ddSetOptions(eTime, timeOptionList([f.eMin]), f.eMin);
-          dlg.querySelector("#efSTimeWrap").style.display = f.allDay ? "none" : "";
-          dlg.querySelector("#efETimeWrap").style.display = f.allDay ? "none" : "";
-          repBtn.querySelector("span").textContent = f.repeat ? f.repeat[0].toUpperCase() + f.repeat.slice(1) : "None";
-          dlg.querySelector("#efRepeatEndWrap").style.display=f.repeat?"":"none";
+          sDateBtn.querySelector("span").textContent = fmtDayBrief(f.sDate);
+          eDateBtn.querySelector("span").textContent = fmtDayBrief(f.eDate);
+          paintStart(); paintEnd();
+          var showEnd = f.allDay || f.endDate;
+          dlg.querySelector("#efWhen").className = "ef-when" + (f.allDay ? " is-allday" : f.endDate ? " has-end" : "");
+          dlg.querySelector("#efSDateLbl").textContent = showEnd ? "Start date" : "Date";
+          dlg.querySelector("#efEDateWrap").hidden = !showEnd;
+          dlg.querySelector("#efSTimeWrap").hidden = dlg.querySelector("#efETimeWrap").hidden = f.allDay;
+          dlg.querySelector("#efAddEnd").hidden = showEnd;
+          var len = span();
+          dlg.querySelector("#efLength").textContent = (!f.endDate && f.eMin < f.sMin ? "next day · " : "") + lengthText(len);
+          var custom = daylightParse.rule({ rrule: f.rrule, repeat: f.repeat });
+          var special = custom && (custom.interval > 1 || custom.days.length) ? daylightParse.ruleText(custom) : f.rrule && !custom ? "Custom" : "";
+          repBtn.querySelector("span").textContent = repBtn.title = f.repeat ? special || f.repeat[0].toUpperCase() + f.repeat.slice(1) : "Does not repeat";
+          dlg.querySelector("#efRepeatEndWrap").hidden = !f.repeat;
+          dlg.querySelector("#efGrid").classList.toggle("has-until", !!f.repeat);
           /* Only for a multi-day all-day event on a local calendar that does not repeat. */
           var wdShown = f.allDay && sod(f.eDate) > sod(f.sDate) && !f.repeat;
           dlg.querySelector("#efWeekdaysWrap").hidden = !wdShown;
           dlg.querySelector("#efWeekdays").checked = !!f.weekdaysOnly;
-          repEndBtn.querySelector("span").textContent=f.repeatEnd?fmtDateShort(f.repeatEnd):"Never";
+          repEndBtn.querySelector("span").textContent = f.repeatEnd ? fmtDayBrief(f.repeatEnd) : custom && custom.until ? fmtDayBrief(custom.until) : custom && custom.count ? "After " + custom.count + (custom.count === 1 ? " time" : " times") : "Never";
           remBtn.querySelector("span").textContent = f.reminder != null ? fmtReminder(f.reminder) : "None";
           var cal = calOf(f.cal);
           calBtn.classList.add("dl-cal-field");
           calBtn.title = cal.name;
           calBtn.querySelector("span").innerHTML = '<span class="dl-cal-field-main"><span class="pop-dot" style="background:' + dotOf(cal) + ';margin:0;flex:none"></span><span class="dl-cal-field-name">' + esc(cal.name) + "</span></span>";
         }
+        var paintStart = bindTimeField(sTime, function () { return f.sMin; }, function (v) { var len = span(); f.sMin = v; endAfter(len > 0 ? len : 30); markDirty(); syncUI(); });
+        var paintEnd = bindTimeField(eTime, function () { return f.eMin; }, function (v) { f.eMin = v; markDirty(); syncUI(); }, function () { return Math.min(1439, f.sMin + 60); });
         syncUI();
         titleIn.focus();
         titleIn.addEventListener("input", function () { f.title = titleIn.value; titleIn.classList.remove("err"); dlg.querySelector("#efTitleErr").classList.remove("show"); markDirty(); });
@@ -3173,37 +3253,53 @@
         if (descIn) descIn.addEventListener("input", function () { f.desc = descIn.value; markDirty(); });
         allDayIn.addEventListener("change", function () {
           f.allDay = allDayIn.checked; markDirty();
-          if (!f.allDay && f.sMin == null) { f.sMin = nextHour * 60; f.eMin = f.sMin + state.defaultDuration; }
+          if (f.allDay && !f.endDate && f.eMin < f.sMin) f.eDate = new Date(f.sDate);
+          if (!f.allDay) f.endDate = !sameDay(f.sDate, f.eDate);
           syncUI();
         });
         sDateBtn.addEventListener("click", function () {
           openDatePicker(sDateBtn, f.sDate, function (d) {
-            f.sDate = d; if (f.eDate < d) f.eDate = d; markDirty(); syncUI();
+            var days = Math.round((sod(f.eDate) - sod(f.sDate)) / DAY_MS);
+            f.sDate = d; if (!f.allDay) f.eDate = addDays(d, days); else if (f.eDate < d) f.eDate = d;
+            markDirty(); syncUI();
           });
+        });
+        dlg.querySelector("#efAddEnd").addEventListener("click", function () {
+          f.endDate = true; if (sameDay(f.sDate, f.eDate)) f.eDate = addDays(f.sDate, 1);
+          markDirty(); syncUI(); eDateBtn.click();
         });
         eDateBtn.addEventListener("click", function () {
           openDatePicker(eDateBtn, f.eDate, function (d) {
-            f.eDate = d; if (f.sDate > d) f.sDate = d; markDirty(); syncUI();
+            f.eDate = d; if (f.sDate > d) f.sDate = d;
+            if (!f.allDay && sameDay(f.sDate, f.eDate)) f.endDate = false;
+            markDirty(); syncUI();
           });
         });
-        sTime.addEventListener("change", function () {
-          var dur = f.eMin - f.sMin;
-          f.sMin = +sTime.value; f.eMin = Math.min(23 * 60 + 30, f.sMin + dur);
-          if (f.eMin <= f.sMin) f.eMin = f.sMin + 30;
-          markDirty(); syncUI();
-        });
-        eTime.addEventListener("change", function () { f.eMin = +eTime.value; markDirty(); });
+        function setRepeat(freq, rrule) { f.repeat = freq; f.rrule = rrule || null; if (!freq) f.repeatEnd = null; markDirty(); syncUI(); }
+        function customRepeat() {
+          openRepeatDialog({ rule: daylightParse.rule({ rrule: f.rrule, repeat: f.repeat }), repeat: f.repeat, end: f.repeatEnd, start: f.sDate }, function (freq, rrule, end) { f.repeatEnd = end; setRepeat(freq, rrule); });
+        }
         repBtn.addEventListener("click", function () {
+          var plain = !daylightParse.rule({ rrule: f.rrule, repeat: f.repeat }) && !f.rrule, custom = daylightParse.rule({ rrule: f.rrule, repeat: f.repeat });
+          if (custom && custom.interval === 1 && !custom.days.length) plain = true;   /* only an end was set */
           var items = [{ label2: "Repeat" }];
-          [["none", "None"], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["yearly", "Yearly"]].forEach(function (pair) {
-            items.push({ label: pair[1], right: (f.repeat || "none") === pair[0] ? "check" : null, fn: function () { f.repeat = pair[0] === "none" ? null : pair[0]; if(!f.repeat)f.repeatEnd=null; markDirty(); syncUI(); } });
+          [["none", "Does not repeat"], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["yearly", "Yearly"]].forEach(function (pair) {
+            var on = (f.repeat || "none") === pair[0] && (plain || !f.repeat);
+            items.push({ label: pair[1], right: on ? "check" : null, fn: function () { setRepeat(pair[0] === "none" ? null : pair[0], null); } });
           });
+          items.push({ sep: true }, { label: "Custom…", right: f.repeat && !plain ? "check" : null, fn: customRepeat });
           openMenu(repBtn, items);
         });
-        repEndBtn.addEventListener("click",function(){if(!f.repeat)return;
-          openMenu(repEndBtn,[{label2:"Repeat ends"},
-            {label:"Never",right:f.repeatEnd?null:"check",fn:function(){f.repeatEnd=null;markDirty();syncUI()}},
-            {label:"On a date",right:f.repeatEnd?"check":null,fn:function(){setTimeout(function(){openDatePicker(repEndBtn,f.repeatEnd||f.eDate,function(d){f.repeatEnd=d;markDirty();syncUI()})},0)}}]);});
+        repEndBtn.addEventListener("click", function () {
+          if (!f.repeat) return;
+          var custom = daylightParse.rule({ rrule: f.rrule, repeat: f.repeat }), count = custom && custom.count, until = f.repeatEnd || (custom && custom.until);
+          /* choosing another kind of end takes the old one out of the rule */
+          function without() { if (custom) f.rrule = daylightParse.ruleString(Object.assign({}, custom, { count: 0, until: null })); }
+          openMenu(repEndBtn, [{ label2: "Repeat until" },
+            { label: "Never", right: until || count ? null : "check", fn: function () { without(); f.repeatEnd = null; markDirty(); syncUI(); } },
+            { label: "On a date", right: until ? "check" : null, fn: function () { setTimeout(function () { openDatePicker(repEndBtn, until || f.eDate, function (d) { without(); f.repeatEnd = d; markDirty(); syncUI(); }); }, 0); } },
+            { label: "After a number of times…", right: count ? "check" : null, fn: customRepeat }]);
+        });
         remBtn.addEventListener("click", function () {
           var items = [{ label2: "Reminder" }];
           REMINDER_CHOICES.forEach(function (pair) {
@@ -3212,12 +3308,15 @@
           openMenu(remBtn, items);
         });
         calBtn.addEventListener("click", function () {
-          var items = [{ label2: "Calendar" }];
+          var items = [{ label2: "Add to" }];
           writableCalendars().forEach(function (c) {
             items.push({ label: c.name, title: c.name, dot: dotOf(c), checkRight: true, selected: f.cal === c.id, fn: function () { f.cal = c.id; if (!f.reminderTouched) f.reminder = defaultReminderFor(c.id); markDirty(); syncUI(); } });
           });
-          if (!writableCalendars().length) items.push({ label: "No writable calendars yet — create one from the sidebar", fn: function () {} });
-          openMenu(calBtn, items, { matchWidth: true, maxHeight: 280 });
+          /* calendars that can't take events are listed too, so it is clear why they are not a choice */
+          var fixed = state.calendars.filter(function (c) { return isSubscribed(c) && !c.eventShare; });
+          if (fixed.length) items.push({ sep: true }, { label2: "Read-only, can’t add events" });
+          fixed.forEach(function (c) { items.push({ label: c.name, title: c.name, dot: dotOf(c), disabled: true, note: c.sharedFrom ? "View only" : "Subscribed" }); });
+          openMenu(calBtn, items, { maxHeight: 460, className: "ef-cal-menu" });
         });
         dlg.querySelector("#efWeekdays").addEventListener("change", function (e) { f.weekdaysOnly = e.target.checked; markDirty(); });
         function tryClose() {
@@ -3244,7 +3343,14 @@
           else {
             start = new Date(f.sDate); start.setHours(Math.floor(f.sMin / 60), f.sMin % 60);
             end = new Date(f.eDate); end.setHours(Math.floor(f.eMin / 60), f.eMin % 60);
+            if (!f.endDate && f.eMin < f.sMin) end.setDate(end.getDate() + 1);   /* past midnight */
             if (end <= start) { end = new Date(start.getTime() + 30 * 60000); }
+          }
+          /* a weekly rule starts on one of its own days: "Mon, Tue and Thu" created on a Friday begins the next Monday */
+          var ruleNow = f.repeat && daylightParse.rule({ rrule: f.rrule, repeat: f.repeat });
+          if (ruleNow && ruleNow.freq === "weekly" && ruleNow.days.length && ruleNow.days.indexOf(start.getDay()) === -1) {
+            var shift = 1; while (ruleNow.days.indexOf(addDays(start, shift).getDay()) === -1) shift++;
+            start.setDate(start.getDate() + shift); end.setDate(end.getDate() + shift);
           }
           var weekdaysOnly = f.allDay && sod(f.eDate) > sod(f.sDate) && !f.repeat && !!f.weekdaysOnly;
           if (weekdaysOnly && !rangeHasWeekday(start, end)) { toast("That range has no weekdays. Pick other dates or uncheck “Only include weekdays”."); return; }
@@ -3252,14 +3358,14 @@
           closeDatePicker();
           if (isEdit) {
             src.weekdaysOnly = weekdaysOnly;
-            src.title = f.title; src.cal = f.cal; src.allDay = f.allDay; src.start = start; src.end = end; src.repeat = f.repeat; if (!f.repeat) src.rrule = null; src.reminder = f.reminder; src.loc = locIn.value.trim(); src.placeId = f.placeId || null;
+            src.title = f.title; src.cal = f.cal; src.allDay = f.allDay; src.start = start; src.end = end; src.repeat = f.repeat; src.rrule = f.repeat ? f.rrule : null; src.reminder = f.reminder; src.loc = locIn.value.trim(); src.placeId = f.placeId || null;
             src.locationLat = f.locationLat ?? null; src.locationLng = f.locationLng ?? null;
             src.attachments = (f.attachments || []).slice();
             src.desc = descIn ? descIn.value.trim() : "";
             src.repeatEnd=f.repeatEnd?f.repeatEnd.toISOString():null;src.accent=f.accent;
             if(src._seriesParentId){
               var parent=state.events.find(function(e){return e.id===src._seriesParentId});
-              if(parent){if(src._seriesScope==="only"){parent.exdates=Array.isArray(parent.exdates)?parent.exdates.slice():[];parent.exdates.push(src._seriesStart.toISOString())}else parent.repeatEnd=previousRepeatOccurrence(src._seriesStart,effRepeat(parent)).toISOString()}
+              if(parent){if(src._seriesScope==="only"){parent.exdates=Array.isArray(parent.exdates)?parent.exdates.slice():[];parent.exdates.push(src._seriesStart.toISOString())}else endSeriesBefore(parent,src._seriesStart)}
               delete src._seriesParentId;delete src._seriesScope;delete src._seriesStart;state.events.push(src);
             }
             daylightExit(bd); renderAll(false); toast("Event updated");
@@ -3268,11 +3374,71 @@
             created.placeId = f.placeId || null; created.locationLat = f.locationLat ?? null;
             created.locationLng = f.locationLng ?? null;
             created.attachments = (f.attachments || []).slice();
-            created.repeatEnd=f.repeatEnd?f.repeatEnd.toISOString():null;created.accent=f.accent;created.weekdaysOnly=weekdaysOnly;
+            created.rrule=f.repeat?f.rrule:null;created.repeatEnd=f.repeatEnd?f.repeatEnd.toISOString():null;created.accent=f.accent;created.weekdaysOnly=weekdaysOnly;
             state.events.push(created);
             daylightExit(bd); renderAll(false); toast("Event created");
           }
         });
+      }
+
+      /* Custom repeat: every N days, weeks (on chosen weekdays), months or years, ending never, on a date or after a number of times.
+         done(freq, rrule, endDate) gets the frequency word, the standard rule (or null for a plain one) and the end date. */
+      function openRepeatDialog(now, done) {
+        closeMenu();
+        var rule = now.rule || { freq: now.repeat || "weekly", interval: 1, days: [], count: 0 };
+        var c = { freq: rule.freq, interval: rule.interval, days: rule.days.length ? rule.days.slice() : [now.start.getDay()], end: now.end || rule.until || null, count: rule.count || 10, ends: now.end || rule.until ? "date" : rule.count ? "count" : "never" };
+        var UNITS = [["daily", "day"], ["weekly", "week"], ["monthly", "month"], ["yearly", "year"]];
+        var bd = el('<div class="backdrop"><div class="dialog dl-repeat" role="dialog" aria-modal="true" aria-label="Custom repeat">' +
+          '<div class="dialog-head"><span class="dialog-title">Custom repeat</span><button class="icon-btn" data-x title="Close" aria-label="Close">' + icon("x", 17) + "</button></div>" +
+          '<div class="dialog-body"><div class="field"><label for="rpEvery">Repeat every</label><div class="rp-every"><input class="text-input" id="rpEvery" inputmode="numeric" maxlength="2" autocomplete="off"><button type="button" class="picker-btn" id="rpUnit" aria-label="Unit"><span></span><span class="ef-chev">' + icon("chevD", 15) + '</span></button></div></div>' +
+          '<div class="field" id="rpDaysWrap"><label>On</label><div class="rp-days" role="group" aria-label="Days of the week"></div></div>' +
+          '<div class="field"><label>Ends</label><div role="radiogroup" aria-label="Ends">' +
+            '<div class="rp-end"><label class="rp-radio"><input type="radio" name="rpEnd" value="never"><i></i>Never</label></div>' +
+            '<div class="rp-end"><label class="rp-radio"><input type="radio" name="rpEnd" value="date"><i></i>On</label><button type="button" class="picker-btn" id="rpDate">' + icon("calendar", 15) + '<span></span></button></div>' +
+            '<div class="rp-end"><label class="rp-radio"><input type="radio" name="rpEnd" value="count"><i></i>After</label><span class="rp-count"><input class="text-input" id="rpCount" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Number of times"><span>times</span></span></div>' +
+          "</div></div></div>" +
+          '<div class="dialog-foot"><span class="rp-sum" aria-live="polite"></span><button class="btn-ghost" data-cancel>Cancel</button><button class="btn-primary" style="margin-left:0" data-ok>Done</button></div></div></div>');
+        var q = function (x) { return bd.querySelector(x); }, every = q("#rpEvery"), count = q("#rpCount"), days = q(".rp-days");
+        for (var i = 0; i < 7; i++) (function (d) {
+          var b = el('<button type="button" aria-label="' + DOWS[d] + '">' + DOWS[d].charAt(0) + "</button>");
+          b._day = d;
+          b.addEventListener("click", function () { var at = c.days.indexOf(d); if (at < 0) c.days.push(d); else if (c.days.length > 1) c.days.splice(at, 1); c.days.sort(function (a, z) { return a - z; }); paint(); });
+          days.appendChild(b);
+        })((state.weekStart + i) % 7);
+        function built() {
+          var plainDay = c.freq === "weekly" && c.interval === 1 && c.days.length === 1 && c.days[0] === now.start.getDay();
+          return { freq: c.freq, interval: c.interval, days: c.freq === "weekly" && !plainDay ? c.days : [], count: c.ends === "count" ? c.count : 0, weekStart: state.weekStart };
+        }
+        function paint() {
+          var unit = UNITS.filter(function (u) { return u[0] === c.freq; })[0][1];
+          q("#rpUnit span").textContent = c.interval === 1 ? unit : unit + "s";
+          q("#rpDaysWrap").hidden = c.freq !== "weekly";
+          days.querySelectorAll("button").forEach(function (b) { var on = c.days.indexOf(b._day) >= 0; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+          bd.querySelectorAll('[name="rpEnd"]').forEach(function (r) { r.checked = r.value === c.ends; });
+          q("#rpDate span").textContent = fmtDayBrief(c.end || addMonths(now.start, 3));
+          if (document.activeElement !== every) every.value = c.interval;
+          if (document.activeElement !== count) count.value = c.count;
+          bd.querySelectorAll(".rp-end").forEach(function (r) { r.classList.toggle("on", r.querySelector("input").checked); });
+          q(".rp-sum").textContent = daylightParse.ruleText({ freq: c.freq, interval: c.interval, days: c.freq === "weekly" ? c.days : [] }) +
+            (c.ends === "date" ? " until " + fmtDayBrief(c.end || addMonths(now.start, 3)).replace(/^\w+, /, "") : c.ends === "count" ? ", " + c.count + (c.count === 1 ? " time" : " times") : "");
+        }
+        function number(input, max, key) {
+          input.addEventListener("focus", function () { input.select(); });
+          input.addEventListener("input", function () { var v = parseInt(input.value, 10); if (v >= 1 && v <= max) c[key] = v; if (key === "count") c.ends = "count"; paint(); });
+          input.addEventListener("blur", function () { paint(); input.value = c[key]; });
+        }
+        number(every, 99, "interval"); number(count, 999, "count");
+        q("#rpUnit").addEventListener("click", function () {
+          openMenu(this, UNITS.map(function (u) { return { label: c.interval === 1 ? u[1] : u[1] + "s", checkRight: true, selected: c.freq === u[0], fn: function () { c.freq = u[0]; paint(); } }; }));
+        });
+        bd.querySelectorAll('[name="rpEnd"]').forEach(function (r) { r.addEventListener("change", function () { c.ends = r.value; paint(); }); });
+        q("#rpDate").addEventListener("click", function () { var b = this; c.ends = "date"; paint(); openDatePicker(b, c.end || addMonths(now.start, 3), function (d) { c.end = d; paint(); }); });
+        function close() { closeDatePicker(); closeMenu(); daylightExit(bd); }
+        q("[data-x]").addEventListener("click", close); q("[data-cancel]").addEventListener("click", close);
+        bd.addEventListener("mousedown", function (e) { if (e.target === bd) close(); });
+        q("[data-ok]").addEventListener("click", function () { close(); done(c.freq, daylightParse.ruleString(built()), c.ends === "date" ? sod(c.end || addMonths(now.start, 3)) : null); });
+        overlayRoot.appendChild(bd);
+        paint(); every.focus();
       }
 
       /* ================= Search palette =================
@@ -3306,9 +3472,10 @@
         var bd = el('<div class="palette-backdrop" id="paletteBd"></div>');
         var pal = el('<div class="palette" role="dialog" aria-modal="true" aria-label="Search">' +
           '<div class="palette-input-row">' + icon("search", 19) +
-          '<input class="palette-input" id="palInput" type="text" placeholder="Search events, tasks and calendars…" aria-label="Search" autocomplete="off" spellcheck="false">' +
+          '<input class="palette-input" id="palInput" type="text" placeholder="Search, or type “dentist tue 8am”" aria-label="Search, or add an event by typing it" autocomplete="off" spellcheck="false">' +
           '<button class="palette-close" id="palClose" title="Close search" aria-label="Close search">' + icon("x", 17) + "</button></div>" +
-          '<div class="palette-results" id="palResults"></div></div>');
+          '<div class="palette-results" id="palResults"></div>' +
+          '<div class="pal-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd>Move</span><span><kbd>↵</kbd><i class="pal-enter">Open</i></span><span class="pal-tab"><kbd>Tab</kbd>Edit details first</span><span class="pal-esc"><kbd>Esc</kbd>Close</span></div></div>');
         bd.appendChild(pal);
         document.body.appendChild(bd);
         paletteEl = bd;
@@ -3317,13 +3484,19 @@
         pal.querySelector("#palClose").addEventListener("click", closeSearch);
         var inp = pal.querySelector("#palInput");
         inp.addEventListener("input", function () { drawSearch(); });
+        pal.addEventListener("keydown", function (e) {
+          /* ↑ and ↓ walk the list from the box and back, whatever kind of rows it holds */
+          if (e.key !== "ArrowDown" && e.key !== "ArrowUp" || e.target.closest(".pal-filters")) return;
+          var rows = [inp].concat([].slice.call(pal.querySelectorAll("#palResults .pal-item, #palResults .pal-quick"))), at = rows.indexOf(document.activeElement);
+          var next = rows[at + (e.key === "ArrowDown" ? 1 : -1)];
+          e.preventDefault(); if (next) next.focus();
+        });
         inp.addEventListener("keydown", function (e) {
-          if (e.key === "Enter") {
-            var first = pal.querySelector(".pal-item");
+          var quick = pal.querySelector(".pal-quick.is-first");
+          if (e.key === "Tab" && !e.shiftKey && quick) { e.preventDefault(); quick._details(); }
+          else if (e.key === "Enter") {
+            var first = quick || pal.querySelector(".pal-item");
             if (first) { e.preventDefault(); first.click(); }
-          } else if (e.key === "ArrowDown") {
-            var f2 = pal.querySelector(".pal-item");
-            if (f2) { e.preventDefault(); f2.focus(); }
           }
         });
         drawSearch();
@@ -3335,12 +3508,30 @@
         if (i < 0 || !q) return esc(t);
         return esc(t.slice(0, i)) + "<mark>" + esc(t.slice(i, i + q.length)) + "</mark>" + esc(t.slice(i + q.length));
       }
+      function quickAddRow(d) {
+        var cal = calOf(defaultCalId());
+        var node = el('<div class="pal-quick" tabindex="0" role="button" aria-label="Add ' + esc(d.title) + '"><div class="pq-title">' + esc(d.title) + '</div><div class="pq-parts">' +
+          "<span>" + icon("calendar", 14) + esc(fmtDayBrief(d.start)) + "</span><span>" + icon("clock", 14) + (d.allDay ? "All day" : esc(fmtTimeRange(d.start, d.end))) + '</span><span><i style="background:' + dotOf(cal) + '"></i>' + esc(cal.name) + '</span><button type="button" class="pq-edit">Edit details</button><b class="pq-add">Add</b></div></div>');
+        function make() { return { allDay: d.allDay, reminder: defaultReminderFor(cal.id) }; }
+        function add() {
+          closeSearch();
+          var ev = mkEv(d.title, cal.id, d.start, d.end, make());
+          state.events.push(ev);
+          renderAll(false);
+          toast(d.title + " added, " + fmtDayBrief(d.start), { label: "Undo", fn: function () { state.events = state.events.filter(function (e) { return e !== ev; }); renderAll(false); } }, { duration: 6000 });
+        }
+        node._details = function () { closeSearch(); openEventForm(null, null, null, Object.assign({ title: d.title, cal: cal.id, start: d.start, end: d.end, loc: "", desc: "", repeat: null }, make())); };
+        node.addEventListener("click", function (e) { if (e.target.closest(".pq-edit")) node._details(); else add(); });
+        node.addEventListener("keydown", function (e) { if (e.target === node && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); add(); } });
+        return node;
+      }
       function drawSearch() {
         var inp = document.getElementById("palInput");
         if (!inp || !paletteEl) return;
         var results = paletteEl.querySelector("#palResults");
         var q = inp.value.trim().toLowerCase();
         results.innerHTML = "";
+        paletteEl.querySelector(".palette").classList.remove("is-quick");
         var pal0 = paletteEl.querySelector(".palette");
         var fbar = pal0.querySelector(".pal-filters");
         if (!fbar) {
@@ -3362,9 +3553,17 @@
         var curCal = state.calendars.filter(function (c) { return c.id === searchOpts.cal; })[0];
         fbar.querySelector(".pal-cal-label").textContent = curCal ? curCal.name : "All calendars";
         if (!q) {
-          results.appendChild(el('<div class="empty-state" style="padding:26px 18px">' + icon("search", 24) + "<p>Start typing to search your events, tasks and calendars.</p></div>"));
+          results.appendChild(el('<div class="empty-state" style="padding:26px 18px">' + icon("search", 24) + "<p>Search your events, tasks and calendars, or add an event by typing it, like “dentist tue 8am”.</p></div>"));
           return;
         }
+        /* Typed something that reads as a new event: a preview of exactly what would be added. With a time it leads the list and ↵ adds it;
+           with only a day ("swim monday" is just as likely a search) it waits under the results. */
+        var draft = searchOpts.quick === false || !writableCalendars().length ? null : daylightParse.quickAdd(inp.value, new Date(), state.defaultDuration), quickEl = draft && quickAddRow(draft);
+        if (quickEl && draft.hasTime) { quickEl.classList.add("is-first"); results.appendChild(el('<div class="pal-group">New event</div>')); results.appendChild(quickEl); }
+        pal0.classList.toggle("is-quick", !!(draft && draft.hasTime));
+        pal0.querySelector(".pal-enter").textContent = draft && draft.hasTime ? "Add event" : "Open";
+        function quickLast() { if (quickEl && !quickEl.isConnected) { results.appendChild(el('<div class="pal-group">New event</div>')); results.appendChild(quickEl); } }
+        if (draft && draft.hasTime) q = draft.title.toLowerCase();
         var range = occsInRange(dt(2015, 0, 1), dt(2031, 0, 1)).filter(function (o) {
           return (!searchOpts.cal || o.ev.cal === searchOpts.cal) && (o.ev.title.toLowerCase().indexOf(q) >= 0 || (o.ev.loc || "").toLowerCase().indexOf(q) >= 0);
         });
@@ -3389,6 +3588,7 @@
         })();
         var taskHits = state.tasks.filter(function (t) { return (t.title || "").toLowerCase().indexOf(q) >= 0 || (t.desc || "").toLowerCase().indexOf(q) >= 0; });
         var calHits = state.calendars.filter(function (c) { return (c.name || "").toLowerCase().indexOf(q) >= 0; });
+        if (!range.length && !taskHits.length && !calHits.length && quickEl) { quickLast(); return; }
         if (!range.length && !taskHits.length && !calHits.length) {
           var noRes = el('<div class="empty-state" style="padding:26px 18px"><span class="es-badge">' + icon("search", 22) + '</span><div class="es-title">No results for \u201c' + esc(inp.value.trim()) + '\u201d</div><p class="es-sub">Nothing on your calendars matches that search.</p></div>');
           var createBtn = el('<button class="btn-primary es-btn">' + icon("plus", 16) + "<span>New event</span></button>");
@@ -3454,6 +3654,7 @@
             results.appendChild(item);
           });
         }
+        quickLast();
         var selBar = window.daylightSelect && daylightSelect.bar("search");
         if (selBar && total) results.appendChild(selBar);
       }
@@ -3573,7 +3774,7 @@
             app: "daylight", version: 1, exportedAt: new Date().toISOString(),
             calendars: state.calendars,
             events: state.events.map(function (e) {
-              return { id: e.id, title: e.title, cal: e.cal, start: e.start.toISOString(), end: e.end.toISOString(), allDay: e.allDay, loc: e.loc, desc: e.desc, repeat: e.repeat, reminder: e.reminder, declined: e.declined };
+              return { id: e.id, title: e.title, cal: e.cal, start: e.start.toISOString(), end: e.end.toISOString(), allDay: e.allDay, loc: e.loc, desc: e.desc, repeat: e.repeat, repeatEnd: e.repeatEnd || null, rrule: e.rrule || null, exdates: e.exdates || null, reminder: e.reminder, declined: e.declined };
             }),
             tasks: state.tasks.map(function (t) {
               return { id: t.id, title: t.title, desc: t.desc || "", cal: t.cal, due: t.due ? t.due.toISOString() : null, hasTime: t.hasTime, done: t.done };
@@ -3599,7 +3800,7 @@
               return { id: String(c.id), name: String(c.name || "Calendar"), color: PALETTE[c.color] ? c.color : "blue", hidden: !!c.hidden, subscribed: !!c.subscribed, shared: !!c.shared, builtin: !!c.builtin };
             });
             state.events = data.events.map(function (e) {
-              return { id: +e.id || ++uid, title: String(e.title || "Untitled"), cal: String(e.cal), start: new Date(e.start), end: new Date(e.end), allDay: !!e.allDay, loc: e.loc || "", desc: e.desc || "", repeat: e.repeat || null, reminder: e.reminder != null ? e.reminder : null, declined: !!e.declined };
+              return { id: +e.id || ++uid, title: String(e.title || "Untitled"), cal: String(e.cal), start: new Date(e.start), end: new Date(e.end), allDay: !!e.allDay, loc: e.loc || "", desc: e.desc || "", repeat: e.repeat || null, repeatEnd: e.repeatEnd || null, rrule: typeof e.rrule === "string" ? e.rrule : null, exdates: Array.isArray(e.exdates) ? e.exdates : null, reminder: e.reminder != null ? e.reminder : null, declined: !!e.declined };
             }).filter(function (e) { return !isNaN(e.start) && !isNaN(e.end); });
             if (Array.isArray(data.tasks)) {
               state.tasks = data.tasks.map(function (t) {
@@ -3741,9 +3942,9 @@
       }
       function paneAppearance(pane) {
         paneHead(pane, "Appearance", "How Daylight looks. Changes preview right away — Save to keep them.");
-        var g = el('<div class="set-group"><div class="set-group-title">Theme</div><div class="theme-cards"></div><p class="set-helper">System follows your device\'s light or dark setting. Pick Light or Dark to keep Daylight in that theme all the time.</p></div>');
+        var g = el('<div class="set-group"><div class="set-group-title">Theme</div><div class="theme-cards"></div><p class="set-helper">System follows your device. Light and Dark stay put all the time.</p></div>');
         var cards = g.querySelector(".theme-cards");
-        [["system", "monitor", "System", "Follows your device", "tc-system"], ["light", "sun", "Light", "Bright, white surfaces", "tc-light"], ["dark", "moon", "Dark", "Soft dark, easy at night", "tc-dark"]].forEach(function (t) {
+        [["light", "sun", "Light", "Bright, warm surfaces", "tc-light"], ["dark", "moon", "Dark", "Soft dark, easy at night", "tc-dark"], ["system", "monitor", "System", "Follows your device", "tc-system"]].forEach(function (t) {
           var isSel = state.themeMode === t[0];
           var c = el('<button type="button" class="theme-card' + (isSel ? " sel" : "") + '" aria-pressed="' + isSel + '" aria-label="Theme: ' + t[2] + '"><span class="tc-check">' + icon("check", 12) + '</span><span class="tc-preview ' + t[4] + '">' + themePreviewHTML(t[0]) + '</span><span class="tc-name">' + icon(t[1], 15) + t[2] + '</span><span class="tc-caption">' + t[3] + "</span></button>");
           c.addEventListener("click", function () {

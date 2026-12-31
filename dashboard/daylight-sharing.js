@@ -145,6 +145,7 @@
     if (!own() || (!shares.length && !evShares.length)) return;
     if (pushing) { pushAgain = true; return; }
     pushing = true;
+    if (window.daylightSharedSaving) window.daylightSharedSaving(true);
     try {
       await pushEvents();
       for (var i = 0; i < shares.length; i++) {
@@ -176,6 +177,7 @@
     } finally {
       pushing = false;
       if (pushAgain) { pushAgain = false; schedulePush(); }
+      else if (window.daylightSharedSaving) window.daylightSharedSaving(false);
     }
   }
 

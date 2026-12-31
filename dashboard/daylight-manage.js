@@ -169,6 +169,24 @@
     ".dl-manage .dl-cs-link .btn-primary{flex:none;height:40px;margin:0;padding:0 16px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}",
     ".dl-manage .dl-cs-share-actions{display:flex;justify-content:flex-start;margin-top:10px}",
     ".dl-manage .dl-cs-note{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}.dl-manage .dl-cs-note:empty{display:none}.dl-manage .dl-cs-note.is-error{color:var(--danger)}",
+    /* flat sections split by hairlines instead of cards; the invite sits on one line */
+    ".dl-manage .dl-col-body{padding:4px 24px 12px}",
+    ".dl-manage .dialog-head{padding:16px 14px 6px 24px}.dl-manage .dialog-head .dialog-title{font-size:17px;font-weight:600;letter-spacing:-.01em}",
+    ".dl-manage .dialog-foot{padding:14px 24px}",
+    ".dl-manage .dl-col-body .set-group{margin:0;padding:18px 0;border:0;border-top:1px solid var(--line-soft);border-radius:0;background:transparent;box-shadow:none}",
+    ".dl-manage .dl-col-body .set-group:first-child{border-top:0;padding-top:6px}",
+    ".dialog.dl-manage.dl-look .set-group .set-group-title{font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text)}",
+    ".dl-manage .dl-mg-sub{font-size:12.5px;font-weight:550;letter-spacing:0;text-transform:none;color:var(--muted)}",
+    /* name and default reminder share the first line; the section needs no heading of its own (the dialog is named after the calendar) */
+    ".dl-manage .dl-mg-cal{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}.dl-manage .dl-mg-cal>*{grid-column:1/-1;min-width:0}.dl-manage .dl-mg-cal>.dl-mg-name-field:not(:nth-last-child(2)){grid-column:1}.dl-manage .dl-mg-cal>.dl-mg-reminder{grid-column:2;grid-row:1}",
+    ".dl-manage .dl-mg-cal .dl-mg-name-input,.dl-manage .dl-mg-cal .dl-select-btn{height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;padding:0 12px;font-size:14px;font-weight:400;width:100%}",
+    ".dl-manage .dl-mg-cal .dl-mg-name-field{margin:0}.dl-manage .dl-mg-cal .dl-mg-name-field label,.dl-manage .dl-mg-cal .dl-mg-reminder .dl-mg-sub{font-size:12.5px;font-weight:550;line-height:16px;margin:0 0 6px}",
+    ".dl-manage .dl-inv-line{display:flex;gap:8px;align-items:center}",
+    ".dl-manage .dl-inv-line .dl-inv-field{flex:1 1 0;width:auto;height:38px;border-radius:10px;background:transparent}",
+    ".dl-manage .dl-inv-line .dl-inv-perm{height:38px;border-radius:10px;font-weight:500}",
+    ".dl-manage .dl-inv-line .dl-inv-send{height:38px}",
+    ".dl-manage .dl-inv-chip b+.sub{display:none}",
+    "@media (max-width:480px){.dl-manage .dl-inv-line{flex-wrap:wrap}.dl-manage .dl-inv-line .dl-inv-field{flex:1 0 100%}.dl-manage .dl-inv-line .dl-inv-send{margin-left:auto}}",
     "@media (max-width:639px){.dl-inv-row{flex-wrap:wrap}.dl-inv-field{flex-basis:100%}.dl-inv-perm{flex:1;justify-content:space-between}.dl-inv-send{flex:none}.dl-perm-menu{width:min(272px,calc(100vw - 24px))}}"
   ].join("\n");
   document.head.appendChild(css);
@@ -182,8 +200,8 @@
   function hexOf(key) { return /^#/.test(key) ? key : (window.PALETTE && PALETTE[key] ? PALETTE[key].dot : "#FF7A00"); }
   function sameList(a, b) { return JSON.stringify(a || []) === JSON.stringify(b || []); }
   function sharing() { return window.daylightSharing; }
-  function permText(p) { return p === "edit" ? "Can edit" : "View only"; }
-  var PERMS = [["edit", "Can edit", "Can add and change events"], ["view", "View only", "Can only see events"]];
+  function permText(p) { return p === "edit" ? "Can edit" : "Can view"; }
+  var PERMS = [["edit", "Can edit", "Can add and change events"], ["view", "Can view", "Can only see events"]];
 
 
   /* ===== The ONE calendar color picker =====
@@ -337,7 +355,7 @@
       nameInput = null;
       var calCard = null;
       if (kind === "owned" || kind === "subscribed") {
-        calCard = make('<div class="set-group"><div class="set-group-title">Calendar</div></div>');
+        calCard = make('<div class="set-group dl-mg-cal"></div>');
         var g = make('<div class="field dl-mg-name-field"><label for="calSettingsName">Name</label><input id="calSettingsName" class="text-input dl-mg-name-input dl-cs2-name" maxlength="80" autocomplete="off" aria-label="Calendar name"></div>');
         nameInput = g.querySelector("input");
         nameInput.value = pendingName !== null ? pendingName : cal.name;
@@ -454,9 +472,9 @@
 
       /* invite row */
       var inviteGroup = make('<div class="dl-invite">' +
-        '<div class="dl-inv-field"><input class="dl-inv-input" type="text" placeholder="Search people to share with…" aria-label="Search people to share with" autocomplete="off" spellcheck="false">' +
+        '<div class="dl-inv-line"><div class="dl-inv-field"><input class="dl-inv-input" type="text" placeholder="Add people by name or email" aria-label="Add people by name or email" autocomplete="off" spellcheck="false">' +
         '<div class="dl-inv-chip" hidden></div></div>' +
-        '<div class="dl-inv-row2"><button type="button" class="dl-inv-perm" aria-haspopup="menu" data-perm><span class="dl-inv-perm-label">View only</span>' + icon("chevD", 14) + "</button>" +
+        '<button type="button" class="dl-inv-perm" aria-haspopup="menu" data-perm><span class="dl-inv-perm-label">Can view</span>' + icon("chevD", 14) + "</button>" +
         '<button type="button" class="btn-primary dl-inv-send" data-send disabled>Invite</button></div>' +
         '<div class="dl-inv-results" role="listbox" aria-label="People" hidden></div><div class="dl-inv-status" role="status" data-status></div></div>');
       var input = inviteGroup.querySelector(".dl-inv-input"), chip = inviteGroup.querySelector(".dl-inv-chip"), results = inviteGroup.querySelector(".dl-inv-results"),

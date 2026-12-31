@@ -73,8 +73,8 @@ for(const theme of ['dark','light']){
   check(T('the date picker shares the dialogs\' 12px radius and the Settings shadow'),fam.dialog==='12px'&&fam.date==='12px'&&fam.dateShadow===ref.shadow,JSON.stringify(fam));
   await page.screenshot({path:path.join(out,`frame-date-picker-${theme}.png`)});
   await page.keyboard.press('Escape');await sleep(260);
-  await page.evaluate(()=>document.querySelector('#efSTime').click());await sleep(350);
-  const dd=await props('.dd-menu');
+  await page.click('#efSTime');await sleep(350);
+  const dd=await props('.dl-time-menu');
   check(T('dropdown lists share the 12px radius and the Settings shadow'),dd&&dd.radius==='12px'&&dd.shadow===ref.shadow,JSON.stringify(dd));
   await page.keyboard.press('Escape');await sleep(250);
   // footer buttons: same height + padding everywhere
@@ -99,14 +99,14 @@ for(const theme of ['dark','light']){
   await page.evaluate(()=>{document.querySelector('#headerBand [aria-label="Next month"]').click()});await sleep(60);
   const next=await page.evaluate(()=>{const n=document.querySelector('#viewWrap > *');return {cls:n.className,anim:getComputedStyle(n).animationName,dur:getComputedStyle(n).animationDuration}});
   await page.screenshot({path:path.join(out,`frame-paging-next-${theme}.png`)});
-  check(T('paging forward slides in from the right: slideNext, 200ms, ease-out'),/anim-next/.test(next.cls)&&next.anim==='slideNext'&&next.dur==='0.2s',JSON.stringify(next));
+  check(T('paging forward slides in from the right: slideNext, 160ms, ease-out'),/anim-next/.test(next.cls)&&next.anim==='slideNext'&&next.dur==='0.16s',JSON.stringify(next));
   await sleep(300);
   await page.evaluate(()=>{document.querySelector('#headerBand [aria-label="Previous month"]').click()});await sleep(60);
   check(T('paging back slides in from the left: slidePrev'),await page.evaluate(()=>{const n=document.querySelector('#viewWrap > *');return /anim-prev/.test(n.className)&&getComputedStyle(n).animationName==='slidePrev'}));
   await sleep(300);
   await page.evaluate(()=>{state.cursor=new Date(2027,2,9);renderAll(false)});await sleep(400);
   await page.evaluate(()=>{document.querySelector('#tbToday').click()});await sleep(60);
-  check(T('Back to today travels back with a direction-aware slide (slidePrev, 200ms)'),await page.evaluate(()=>{const n=document.querySelector('#viewWrap > *');return /anim-prev/.test(n.className)&&getComputedStyle(n).animationDuration==='0.2s'}));
+  check(T('Back to today travels back with a direction-aware slide (slidePrev, 160ms)'),await page.evaluate(()=>{const n=document.querySelector('#viewWrap > *');return /anim-prev/.test(n.className)&&getComputedStyle(n).animationDuration==='0.16s'}));
   await sleep(300);
   await page.evaluate(()=>{state.view='week';renderView(true,1)});await sleep(60);
   check(T('switching Month / Week / Day animates (never a hard cut)'),await page.evaluate(()=>/anim-/.test(document.querySelector('#viewWrap > *').className)));

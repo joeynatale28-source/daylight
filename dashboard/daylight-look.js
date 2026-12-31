@@ -67,7 +67,7 @@
   paneAppearance = function (pane) {
     basePaneAppearance.apply(this, arguments);
     var g = el('<div class="set-group"><div class="set-group-title">Accent color</div><div class="dl-accents" role="radiogroup" aria-label="Accent color"></div>' +
-      '<p class="set-helper">Used for switches, today and focus rings. Theme and accent are the same in Letter, Daylight and Shelf.</p></div>');
+      '<p class="set-helper">Used for switches and focus rings. Theme and accent are the same in Letter, Daylight and Shelf.</p></div>');
     var row = g.querySelector(".dl-accents");
     function listed(hex) { return L.ACCENTS.some(function (a) { return a[0] === hex; }); }
     function mark() {

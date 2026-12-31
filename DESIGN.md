@@ -75,3 +75,14 @@ The landing page and the legal pages (`privacy/`, `tos/`) share one stylesheet a
 
 **Motion**
 - Easing `cubic-bezier(0.16, 1, 0.3, 1)`. Reveals rise 8px over 250ms with a 40ms stagger, and content is visible by default. The headline word rotates every 2.6 seconds with a cross-fade. Reduced motion: nothing moves.
+
+## The calendar app (polish of Dec 31, 2026)
+
+- **Today** is the text colour filled in (`--today-disc-bg` / `--today-disc-text`): black on cream, cream on dark. It never takes the accent. The accent is for switches and focus rings.
+- **Header**: Today, the arrows and the full period at the left; save state, Month / Week / Day / Agenda and three icons at the right. The same in every view. Phones put the switcher on a second row.
+- **Month** always shows all six weeks in the window, without scrolling. Two or more events of one calendar on one day that say both "Day N" and "Period N" show as one "School, Day N" line that opens the day.
+- **Week and Day blocks** carry 45% of the calendar's tint (`blockTintOf`) and a solid bar at the left. Month chips and all-day bars keep the full tint. No hatching; today's column has a faint neutral wash.
+- **Event details** lead with a 6px colour band, then date and time, repeat, place, notes, files, reminder and calendar. No pictures.
+- **Repeats** are stored as the plain word (`repeat`) plus a standard rule (`rrule`) when they are custom, and an optional `repeatEnd`. All the reading and writing of rules is in `dashboard/daylight-parse.js`.
+- **Saved / Saving / Offline** is only shown once the calendar has loaded, and only says what is true.
+- **Motion**: 140ms cross-fade between views, 160ms slide between periods, nothing on keyboard paging.

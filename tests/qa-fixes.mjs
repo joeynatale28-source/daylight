@@ -57,7 +57,7 @@ try{
  check(scope.txt,'22: scope prompt appears for a rule-only recurring event',scope);
  await page.evaluate(()=>{[...document.querySelectorAll('button')].find(b=>/All events/.test(b.textContent)).click()});await sleep(500);
  const rep=await page.evaluate(()=>({repeats:(document.querySelector('#efRepeat span')||{}).textContent}));
- check(/Weekly/.test(rep.repeats||''),'22: Edit dialog shows the real recurrence (Weekly)',rep);
+ check(rep.repeats==='Every Mon, Wed and Fri','22: Edit dialog shows the real recurrence (its weekdays)',rep);
  // ---- 23: repeat-until offers Never / On a date
  await page.click('#efRepeatEnd, #efRepeatEndWrap button');await sleep(300);
  const opts=await page.evaluate(()=>[...document.querySelectorAll('.menu .menu-item')].map(x=>x.textContent.trim()));
