@@ -39,6 +39,11 @@ for(const theme of ['dark','light']){
   check(T('after a reload the same buttons are there immediately'),JSON.stringify(again)==='["Continue with Google","Use a passkey"]',JSON.stringify(again));
   await shot('1b-signin-after-reload');
 
+  // the test account signs in with its bare name; any other name without an @ is still refused
+  const typed=await page.evaluate(()=>{const i=document.querySelector('#authEmail'),r={};for(const v of ['testdaylight',' TestDaylight ','someone','a@b.co','constructor']){i.value=v;r[v.trim()]=[loginEmail(v),authFieldError(i,true)]}i.value='';return r});
+  check(T('the test account name becomes its address'),['testdaylight','TestDaylight'].every(k=>typed[k][0]==='testdaylight@daylight.test'&&!typed[k][1]),JSON.stringify(typed));
+  check(T('an email passes unchanged and other bare names are refused'),typed['a@b.co'][0]==='a@b.co'&&!typed['a@b.co'][1]&&['someone','constructor'].every(k=>typed[k][1]==='Enter a valid email address'),JSON.stringify(typed));
+
   // Google: a provider the project has switched on starts OAuth with the right redirect
   await page.evaluate(()=>{window.__realFetch=window.fetch;window.fetch=function(u){if(/auth\/v1\/settings/.test(String(u)))return Promise.resolve(new Response(JSON.stringify({external:{google:true}}),{status:200}));return window.__realFetch.apply(this,arguments)}});
   await go('#authGoogle');
