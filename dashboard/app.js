@@ -4151,10 +4151,6 @@
         }
         return '<div class="auth-art"><div class="auth-art-float"><p class="auth-art-month">' + MONTHS[mo] + '</p><div class="auth-art-grid">' + dows + cells + '</div></div><p class="auth-art-tag"><b>Your whole week, one calm place.</b><span>Month, Week, Day and Agenda views, tasks, and reminders — free, nothing to install.</span></p></div>';
       }
-      /* The test account signs in with its bare name. Accounts are keyed by email, so the log-in form turns that one name into its
-         address; everything else typed there is still an email. */
-      var LOGIN_NAMES = { testdaylight: "testdaylight@daylight.test" };
-      function loginEmail(v) { var t = String(v || "").trim(), k = t.toLowerCase(); return Object.prototype.hasOwnProperty.call(LOGIN_NAMES, k) ? LOGIN_NAMES[k] : t; }
       function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || "").trim()); }
       function pwRules(pw) {
         pw = pw || "";
@@ -4381,7 +4377,7 @@
         if (input.id === "authName") return v.trim() ? "" : (requireAll ? "Name can't be empty" : "");
         if (input.id === "authEmail") {
           if (!v.trim()) return requireAll ? "Email can't be empty" : "";
-          return validEmail(isLogin ? loginEmail(v) : v) ? "" : "Enter a valid email address";
+          return validEmail(v) ? "" : "Enter a valid email address";
         }
         if (input.id === "authPassword") {
           if (!v) return requireAll ? "Password can't be empty" : "";
@@ -4439,7 +4435,7 @@
         else if (input.id === "authNewPassword") stillBad = !pwRules(input.value).every(function (r) { return r.ok; });
         else if (input.id === "authConfirmPassword") { var npEl2 = root.querySelector("#authNewPassword"); stillBad = input.value !== (npEl2 ? npEl2.value : authState.newPassword) || !input.value; }
         else if (input.id === "authConfirmPw2") { var pw1b = root.querySelector("#authPassword"); stillBad = !input.value || input.value !== (pw1b ? pw1b.value : ""); }
-        else if (input.id === "authEmail") stillBad = !validEmail(isLogin ? loginEmail(input.value) : input.value);
+        else if (input.id === "authEmail") stillBad = !validEmail(input.value);
         else stillBad = !input.value.trim();
         if (input.id === "authPassword" && isLogin) stillBad = !input.value;
         if (!stillBad) authSetErr(root, input, false); else authSetErr(root, input, true, m);
