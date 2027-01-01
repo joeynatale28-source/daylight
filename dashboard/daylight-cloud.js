@@ -774,7 +774,7 @@
     /* Read what is actually in the form at the moment of submitting. The typed-value copy in authState is only updated by input events, which a
        browser's autofill or a pasted value may never fire, so it could still hold an earlier account's address. */
     captureAuthInputs(root);
-    var email = (authState.email || '').trim();
+    var email = loginEmail(authState.email);
     var password = authState.password || '';
     if (!validEmail(email) || !password) return;
     if (button) { button.disabled = true; button.textContent = 'Signing in…'; }
